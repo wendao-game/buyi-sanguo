@@ -2033,7 +2033,8 @@ const cloud = { uuid: null, ready: false, busy: false, dirty: false, lastUp: -1e
 function cloudNote() {
   const el = $('cloud-note'), hm = t => new Date(t).toTimeString().slice(0, 5);
   el.hidden = !cloud.state;
-  el.textContent = cloud.state === 'load' ? '云存档：正在同步…'
+  el.textContent = cloud.state === 'none' ? '云存档：这台设备上用不了，进度只存在本机' // TapTap 没给本机文件夹或云存档接口
+    : cloud.state === 'load' ? '云存档：正在同步…'
     : cloud.state === 'err' ? `云存档：没连上${cloud.err ? `（${cloud.err}）` : ''}，30 秒后重试；进度先存在本机，连上后自动合并`
     : cloud.upErr ? '云存档：已连上，但上次上传没成功，稍后再传' : `云存档：已同步${cloud.upAt ? ` · ${hm(cloud.upAt)} 已上传` : ''}`;
 }
@@ -2088,23 +2089,25 @@ function cloudUpload() {
   } catch (e) { fail(); }
 }
 // 换账号：本机存档不分账号（PC 上换 TapTap 账号，本地存储还是同一份），小游戏又拿不到账号 ID，
-// 所以记下本机上次同步的云存档编号（每个账号的存档编号都不同）。进游戏时云端列表里有一份编号对不上的存档，才算换了账号：
+// 所以记下本机上次同步的云存档编号（每个账号的存档编号都不同）。进游戏时本机记的那份不在这个账号的云端列表里，才算换了账号：
 // 把本机这份（局外进度、纪录、图鉴、没打完的那一局）按旧编号收起来，换成这个账号自己的——以前在本机收起来过就拿回来，没有就用云端那份。
-// 列表里没有存档只当作云端还没有（以前也当成换号，误伤了列表暂时没返回存档的玩家，每次进游戏都从头开始），保留本机进度并上传。
+// 一个账号可能有好几份同名存档（2026-12 以前列表偶尔没返回存档时会新建一份）：只要本机记的那份还在列表里就是同一个账号，几份全部合并。
+// 以前只认列表里排第一的那份，排第一的换了就被当成换号回档（玩家：「时不时的重置，魔血神魂和魂全部消失」）。
+// 列表里没有存档：本机记过编号的先当作这次没返回全，过一会儿再取，连着几次都没有才当作云端还没有（保留本机进度并上传）。
 // 第一次用到这个版本的老玩家（本机还没记过编号）照常合并。没取到云端列表（没网等）只会重试，不会当成换号
 const ACCT_KEYS = [...CLOUD_KEYS, 'buyi-run'], OWNER_KEY = 'buyi-cloud-uuid';
 const owner = () => { try { return localStorage.getItem(OWNER_KEY); } catch (e) { return null; } };
 function setOwner(uuid) { try { if (uuid) localStorage.setItem(OWNER_KEY, uuid); } catch (e) { /* ignore */ } }
-function switchAccount(oldId, newId) {
+// newIds：新账号名下全部存档的编号；以前在本机收起来过的（一份或几份）都并回来
+function switchAccount(oldId, newIds) {
   try {
     const stash = {};
     for (const k of ACCT_KEYS) { const v = localStorage.getItem(k); if (v !== null) stash[k] = v; localStorage.removeItem(k); }
     if (Object.keys(stash).length) localStorage.setItem('buyi-acct:' + oldId, JSON.stringify(stash));
-    const back = newId && localStorage.getItem('buyi-acct:' + newId);
-    if (back) { const o = JSON.parse(back); for (const k in o) localStorage.setItem(k, o[k]); localStorage.removeItem('buyi-acct:' + newId); }
     localStorage.removeItem(OWNER_KEY);
   } catch (e) { /* 存储不可用时忽略 */ }
   META = null;
+  recoverStash(id => newIds.includes(id), true);
   if (!$('title').hidden) { refreshTitle(); renderOrigins(); }
   toast('', '', '已切换到这个账号的存档', '上一个账号的进度留在本机，换回去还在');
 }
@@ -2120,8 +2123,8 @@ function applySave(other) {
   return true;
 }
 const localEmpty = () => { const m = readKey('buyi-meta'); return !readKey('buyi-best') && !(m && (m.total > 0 || m.gold > 0 || Object.keys(m.gear || {}).length)); };
-// 找回以前被当成换号收起来的进度（本机的 buyi-acct:编号）：only 不传就全部并回来，传了只并编号对得上的
-function recoverStash(only) {
+// 找回以前被当成换号收起来的进度（本机的 buyi-acct:编号）：only 不传就全部并回来，传了只并编号对得上的；quiet：不弹「已找回」（换号时弹的是换号那句）
+function recoverStash(only, quiet) {
   let keys = [], got = false;
   try { keys = Object.keys(localStorage).filter(k => k.startsWith('buyi-acct:') && (!only || only(k.slice(10)))); } catch (e) { return false; }
   for (const k of keys) {
@@ -2131,7 +2134,7 @@ function recoverStash(only) {
     if (applySave(st)) got = true;
     try { if (o && o['buyi-run'] && localStorage.getItem('buyi-run') === null) localStorage.setItem('buyi-run', o['buyi-run']); localStorage.removeItem(k); } catch (e) { /* ignore */ } // 没打完的那一局也拿回来
   }
-  if (got) toast('', '', '已找回之前的进度', `金币 ${loadMeta().gold}`);
+  if (got && !quiet) toast('', '', '已找回之前的进度', `金币 ${loadMeta().gold}`);
   return got;
 }
 // 本机文件备份：TapTap 给每个小游戏一个本机文件夹（USER_DATA_PATH），局外进度和没打完的这一局在这里再存一份。
@@ -2199,17 +2202,19 @@ function cloudInit() {
   if (cloud.inited) return;
   cloud.inited = true;
   if (localEmpty()) recoverStash();
-  if (!fsOK()) return;
+  if (!fsOK()) { if (tapApi()) cloudState('none'); return; } // TapTap 里却没有本机文件夹：云存档、文件备份都用不了，标题页写明（网页版不写）
   backupRestore(() => { // 先读备份再开始写，免得还没读就被本机的旧档盖掉
     cloud.timer = setInterval(() => { backupWrite(); cloudUpload(); }, 5000);
-    if (cloudOK()) cloudLoad();
+    if (cloudOK()) cloudLoad(); else cloudState('none');
   });
 }
+// 存档的修改时间（字段名没写进文档，几种都认；都没有就当 0）
+const archiveTime = s => +(s.modifiedTime || s.modified_time || s.updatedTime || s.updated_time || s.updateTime || s.createdTime || 0) || 0;
 function cloudLoad() {
   const t = tapApi(), cm = t.getCloudSaveManager(), fs = t.getFileSystemManager();
   const retry = e => { cloudState('err', cloudErr(e)); setTimeout(cloudLoad, 30000); };
   if (cloud.state !== 'err') cloudState('load'); // 重试时还显示上次没连上的原因
-  const start = cl => {
+  const start = (cl, many) => {
     restorePrefs(cl && cl.prefs); // 设置：只补本机没有的
     const r = mergeSaves(cloudLocal(), cl || {});
     if (r.fromCloud) {
@@ -2219,20 +2224,51 @@ function cloudLoad() {
       toast('', '', '云存档已同步', `金币 ${loadMeta().gold}`);
     }
     cloud.ready = true; cloudState('ok');
-    if (r.toCloud) cloud.dirty = true;
+    if (r.toCloud || many) cloud.dirty = true; // 几份合成了一份：合并结果传到留着的那份
+  };
+  // 下载一份存档；坏的、下载失败的当作没有（only：留着的那份下载失败就整个重试）
+  const fetchOne = (a, i, done, must) => {
+    const path = `${t.env.USER_DATA_PATH}/${CS.name}_cloud${i ? '_' + i : ''}.json`;
+    const fail = e => (must ? retry(e) : done(null));
+    try {
+      cm.getArchiveData({ archiveUUID: a.uuid, archiveFileId: a.fileId, targetFilePath: path, fail,
+        success: d => fs.readFile({ filePath: d.filePath || path, encoding: 'utf8', fail,
+          success: f => { let o = null; try { o = JSON.parse(f.data); } catch (e) { /* 坏档当作没有 */ } done(o); } }) });
+    } catch (e) { fail(e); }
   };
   try {
     cm.getArchiveList({ fail: retry,
       success: res => {
-        const a = (res && res.saves || []).find(s => s.name === CS.name);
-        const prev = owner();
-        if (!a) { recoverStash(); start(null); return; } // 云端还没有（或这次没返回）：保留本机进度并上传；以前在这种情况下误收起来的几份都并回来
-        if (prev && prev !== a.uuid) switchAccount(prev, a.uuid); // 列表里有一份编号不同的存档：真的换了账号
-        else recoverStash(id => id === a.uuid); // 同一个账号以前被误收起来的那份（编号对得上）并回来
-        cloud.uuid = a.uuid; setOwner(a.uuid);
-        cm.getArchiveData({ archiveUUID: a.uuid, archiveFileId: a.fileId, targetFilePath: `${t.env.USER_DATA_PATH}/${CS.name}_cloud.json`, fail: retry,
-          success: d => fs.readFile({ filePath: d.filePath || `${t.env.USER_DATA_PATH}/${CS.name}_cloud.json`, encoding: 'utf8', fail: retry,
-            success: f => { let o = null; try { o = JSON.parse(f.data); } catch (e) { /* 坏档当作没有 */ } start(o); } }) });
+        const list = (res && res.saves || []).filter(s => s && s.name === CS.name && s.uuid);
+        const prev = owner(), ids = list.map(s => s.uuid);
+        dbg('云存档列表', `${list.length} 份${prev ? (ids.includes(prev) ? ' · 有本机这份' : ' · 没有本机这份') : ''}`);
+        if (!list.length) {
+          // 本机同步过（记着编号）却一份都没返回：多半是这次没返回全，过一会儿再取；连着 3 次都没有才当作云端真的没有（不然会再建一份，见上面）
+          if (prev && (cloud.emptyTries = (cloud.emptyTries || 0) + 1) < 3) { cloudState('err', '云端暂时没返回存档'); setTimeout(cloudLoad, 30000); return; }
+          recoverStash(); start(null); return; // 云端还没有：保留本机进度并上传；以前误收起来的几份都并回来
+        }
+        cloud.emptyTries = 0;
+        if (prev && !ids.includes(prev)) {
+          // 本机这份不在列表里：再取一次确认（列表没返回全也会这样），还是没有才算换了账号
+          if ((cloud.missTries = (cloud.missTries || 0) + 1) < 2) { setTimeout(cloudLoad, 10000); return; }
+          switchAccount(prev, ids);
+        } else recoverStash(id => ids.includes(id)); // 同一个账号以前被误收起来的（编号是这个账号的任何一份）并回来
+        cloud.missTries = 0;
+        // 留着往后上传的那份：本机记的那份；没有就取最近改过的（一样就取列表第一份）
+        const keep = list.find(s => s.uuid === prev) || list.slice().sort((x, y) => archiveTime(y) - archiveTime(x))[0];
+        cloud.uuid = keep.uuid; setOwner(keep.uuid);
+        const rest = list.filter(s => s !== keep);
+        fetchOne(keep, 0, o => {
+          if (!rest.length) { start(o); return; }
+          // 同一账号的几份：一份份下载，和留着的那份合并（规则同上：局外进度取累计金币多的，纪录取好的，图鉴取多的）
+          let acc = o || {}, i = 0;
+          const next = () => {
+            if (i >= rest.length) { start(acc, true); return; }
+            const a = rest[i++];
+            fetchOne(a, i, x => { if (x) { const prefs = acc.prefs || x.prefs; acc = Object.assign(mergeSaves(acc, x).save, prefs ? { prefs } : {}); } next(); });
+          };
+          next();
+        }, true);
       } });
   } catch (e) { retry(); }
 }
