@@ -80,6 +80,7 @@ window.Assets = (() => {
     for (const id in D.buildings) load('building:' + id, `${ASSET_BASE}buildings/${id}${IMG}`);
     load('prop:caltrop', `${ASSET_BASE}props/caltrop${IMG}`);
     load('prop:gostone', `${ASSET_BASE}props/gostone${IMG}`); // 神郭嘉「天地为枰」的白子（斜俯视、透明底；没有图时代码画白色渐变圆片）
+    load('prop:dafu', `${ASSET_BASE}props/dafu${IMG}`); // 曹植「相煎何急」的大釜（没有图时代码画一口铜釜）
     // 骑马的小人：吕布骑赤兔
     load('sprite:lubu_mounted', `${ASSET_BASE}sprites/lubu_mounted${IMG}`);
     load('sprite:machao_mounted', `${ASSET_BASE}sprites/machao_mounted${IMG}`); // 马超骑白马
@@ -88,6 +89,7 @@ window.Assets = (() => {
     load('sprite:liubei_mounted', `${ASSET_BASE}sprites/liubei_mounted${IMG}`); // 刘备骑的卢（的卢飞渡时用）
     load('sprite:zhangliao_mounted', `${ASSET_BASE}sprites/zhangliao_mounted${IMG}`); // 张辽骑黑鬃马（冲锋、八百虎贲、辽来辽来、逍遥津）
     load('sprite:shenmachao_mounted', `${ASSET_BASE}sprites/shenmachao_mounted${IMG}`); // 神马超骑白马（一直骑着；没有图时用代码画的马驮着神马超的小人）
+    load('sprite:caozhi_mounted', `${ASSET_BASE}sprites/caozhi_mounted${IMG}`); // 曹植驾马车（醉闯司马门）
     load('sprite:xiliangqi_flag', `${ASSET_BASE}sprites/xiliangqi_flag${IMG}`); // 西凉英灵旗手（第五十批；万骑冲阵里缺口两边举大旗的那几骑；sprites/xiliangqi.png 跟着敌人清单自动加载）
     load('sprite:tiger', `${ASSET_BASE}sprites/tiger${IMG}`); // 猛虎（孙权的合肥射虎、射虎技能、紫髯古锭刀的冰虎；没有图时代码画）
     load('sprite:elephant', `${ASSET_BASE}sprites/elephant${IMG}`); // 战象（孟获的象兵冲阵、驯象技能；没有图时代码画，见 game.js 的 drawElephant）

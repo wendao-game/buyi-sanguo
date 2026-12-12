@@ -16,6 +16,37 @@ const $ = id => document.getElementById(id);
 const FONT = "'Noto Serif SC', 'Songti SC', 'SimSun', serif";
 const DISPLAY = "'Ma Shan Zheng', 'STXingkai', 'KaiTi', serif";
 
+// ============ 本机存储 ============
+// 存档、设置都从这里读写。有的手机网页存储写不进去（满了、被禁用、写了等于没写）：以前只是默默跳过，文件备份和云存档又是从网页存储里读的，
+// 于是全是空的，关掉游戏就清零（玩家：「一下线就清零」）。现在写不进去的先记在内存里，文件备份、云存档照样存得到。bad：这次有东西没写进去
+const Store = (() => {
+  let st = null;
+  try { st = window.localStorage; } catch (e) { /* 被禁用 */ }
+  const mem = new Map(); // 没写进去的：键 → 值（null：要删没删掉）
+  const raw = k => { try { const v = st.getItem(k); return v === undefined ? null : v; } catch (e) { return null; } };
+  const api = {
+    bad: false,
+    getItem: k => (mem.has(k) ? mem.get(k) : raw(k)),
+    setItem(k, v) {
+      v = String(v);
+      try { st.setItem(k, v); } catch (e) { /* 下面读回来看写没写进去 */ }
+      if (raw(k) === v) mem.delete(k); else { mem.set(k, v); api.bad = true; }
+    },
+    removeItem(k) {
+      try { st.removeItem(k); } catch (e) { /* 同上 */ }
+      if (raw(k) === null) mem.delete(k); else { mem.set(k, null); api.bad = true; }
+    },
+    keys() {
+      const s = new Set();
+      try { for (let i = 0; i < st.length; i++) s.add(st.key(i)); } catch (e) { /* 读不了 */ }
+      for (const [k, v] of mem) if (v === null) s.delete(k); else s.add(k);
+      return [...s];
+    },
+  };
+  api.setItem('buyi-probe', '1'); api.removeItem('buyi-probe'); // 一进来就试一下
+  return api;
+})();
+
 // ============ 画布 ============
 const cv = $('cv');
 const ctx = cv.getContext('2d');
@@ -59,14 +90,14 @@ const sfxLast = {};
 // 还能单独关掉成就上报、排行榜、云存档、广告、合成音效，或者把背景音乐换成 <audio> 标签播放，看关掉哪个声音就不卡了。开关记在本机
 // bak：打的过程中写本机文件备份（见 backupWrite）；err：最近 3 个没接住的错误（主循环、按钮里出的错）
 const DBG = { on: false, ach: true, lb: true, cloud: true, ad: true, sfx: true, el: false, bak: true, log: [], cnt: {}, clock: 1, err: [] };
-try { const o = JSON.parse(localStorage.getItem('buyi-dbg') || '{}'); for (const k of ['on', 'ach', 'lb', 'cloud', 'ad', 'sfx', 'el', 'bak']) if (typeof o[k] === 'boolean') DBG[k] = o[k]; } catch (e) { /* 存储不可用时忽略 */ }
+try { const o = JSON.parse(Store.getItem('buyi-dbg') || '{}'); for (const k of ['on', 'ach', 'lb', 'cloud', 'ad', 'sfx', 'el', 'bak']) if (typeof o[k] === 'boolean') DBG[k] = o[k]; } catch (e) { /* 存储不可用时忽略 */ }
 function dbg(key, detail) {
   DBG.cnt[key] = (DBG.cnt[key] || 0) + 1;
   DBG.log.push(`${(performance.now() / 1000).toFixed(1)}s ${key}${detail !== undefined ? ' ' + detail : ''}`);
   if (DBG.log.length > 12) DBG.log.shift();
 }
 const MAX_VOICES = 16; // 同时发声上限，大混战时不至于一片嘈杂
-try { muted = localStorage.getItem('buyi-muted') === '1'; } catch (e) { /* 存储不可用时忽略 */ }
+try { muted = Store.getItem('buyi-muted') === '1'; } catch (e) { /* 存储不可用时忽略 */ }
 function audio() {
   if (!actx) {
     try {
@@ -168,7 +199,7 @@ function noiseBuffer() {
 // ============ 背景音乐与名将语音 ============
 // 音乐、语音文件由 assets/audio.json 列出（装素材时生成），没有清单时一律用合成的占位音乐、只显示字幕，不会去请求不存在的文件。
 let musicOn = true, voiceOn = true;
-let pickPause = false, shakeOn = true; // 设置：升级 / 斩将选卡时暂停（默认边打边选）、镜头震动（默认开）
+let pickPause = false, shakeOn = true; // 设置：升级 / 斩将选卡时暂停（老玩家默认边打边选；2026-12-11 起新玩家第一次开局默认暂停，见 startGame）、镜头震动（默认开）
 // 特效：auto 自动（帧率掉下来就自动精简）/ full 完整 / lite 精简（粒子、特效、伤害数字更少，发光更暗、大光圈少画，画布分辨率降一档）
 let fxMode = 'auto', autoLite = false;
 const fxLite = () => fxMode === 'lite' || (fxMode === 'auto' && autoLite);
@@ -177,11 +208,11 @@ const GLOW_MODES = [['full', '完整', 1], ['soft', '柔和', 0.6], ['dim', '暗
 let glowMode = 'full', glowK = 1; // glowK：自动光效上限（见 render）
 const glowMul = () => GLOW_MODES.find(m => m[0] === glowMode)[2];
 try {
-  musicOn = localStorage.getItem('buyi-music') !== '0'; voiceOn = localStorage.getItem('buyi-voice') !== '0';
-  pickPause = localStorage.getItem('buyi-pickpause') === '1'; shakeOn = localStorage.getItem('buyi-shake') !== '0';
-  fxMode = ['full', 'lite'].includes(localStorage.getItem('buyi-fx')) ? localStorage.getItem('buyi-fx') : 'auto';
-  autoLite = localStorage.getItem('buyi-fx-auto') === '1'; // 这台设备以前卡过：自动模式直接精简
-  const gm = localStorage.getItem('buyi-glow'); if (GLOW_MODES.some(m => m[0] === gm)) glowMode = gm;
+  musicOn = Store.getItem('buyi-music') !== '0'; voiceOn = Store.getItem('buyi-voice') !== '0';
+  pickPause = Store.getItem('buyi-pickpause') === '1'; shakeOn = Store.getItem('buyi-shake') !== '0';
+  fxMode = ['full', 'lite'].includes(Store.getItem('buyi-fx')) ? Store.getItem('buyi-fx') : 'auto';
+  autoLite = Store.getItem('buyi-fx-auto') === '1'; // 这台设备以前卡过：自动模式直接精简
+  const gm = Store.getItem('buyi-glow'); if (GLOW_MODES.some(m => m[0] === gm)) glowMode = gm;
 } catch (e) { /* 存储不可用时忽略 */ }
 // 精简模式画布降到 1.5 倍分辨率：像素少四成多。手机卡主要卡在 GPU 填像素（后期叠加发光一帧要盖满几十个屏幕），光调暗不省事。
 // 电脑屏幕缩放多是 1～1.5 倍，光限倍数降不下来，所以再限总像素：完整 210 万（1080p 一屏）、精简 100 万
@@ -448,7 +479,7 @@ function dbgTick(now) {
     '—— 最近 ——', ...DBG.log.slice().reverse(),
   ].join('\n');
 }
-function dbgSave() { try { localStorage.setItem('buyi-dbg', JSON.stringify({ on: DBG.on, ach: DBG.ach, lb: DBG.lb, cloud: DBG.cloud, ad: DBG.ad, sfx: DBG.sfx, el: DBG.el, bak: DBG.bak })); } catch (e) { /* 存储不可用时忽略 */ } }
+function dbgSave() { try { Store.setItem('buyi-dbg', JSON.stringify({ on: DBG.on, ach: DBG.ach, lb: DBG.lb, cloud: DBG.cloud, ad: DBG.ad, sfx: DBG.sfx, el: DBG.el, bak: DBG.bak })); } catch (e) { /* 存储不可用时忽略 */ } }
 function dbgPanel() {
   if (dbgBox) { dbgBox.remove(); dbgBox = null; }
   if (!DBG.on) return;
@@ -665,7 +696,7 @@ function nearest(x, y, maxR) {
 // 攻击目标：near 打最近的；random 在范围内随机挑一个；boss 名将 / 精英在范围内就先打它们，没有再打最近的
 const AIM_MODES = [['near', '近', '最近'], ['random', '随', '随机'], ['boss', '将', '名将优先']];
 let aimMode = 'near';
-try { aimMode = localStorage.getItem('buyi-aim') || 'near'; } catch (e) { /* 存储不可用时忽略 */ }
+try { aimMode = Store.getItem('buyi-aim') || 'near'; } catch (e) { /* 存储不可用时忽略 */ }
 if (!AIM_MODES.some(m => m[0] === aimMode)) aimMode = 'near';
 function pickTarget(x, y, maxR) {
   if (aimMode === 'near') return nearest(x, y, maxR);
@@ -813,6 +844,7 @@ function newState(originId) {
     hyOx: null, hyKites: null, hyFort: null, oxCarts: [], // 黄月英：木牛流马的两台机关、木鸢投火飞着的木鸢、机关城；木牛流马（技能）放出来的木牛
     mzCoil: null, mzPool: null, mzDive: null, mzBinds: [], lingbo: null, shedT: 0, // 魔甄姬：灵蛇缠身的蛇圈、洛水漩涡、大蛇潜渊的波纹；九曲蛇骨笛的蛇影；神魔技「凌波」；蛇蜕（宝物）下次能挡的时刻
     cageTraps: [], arrowBacks: [], sbSweeps: [], gnShips: [], gnTraps: [], sbShips: [], lmRobes: [], gnRaid: null, gnBells: null, lmMind: null, lmTome: null, glyN: 0, glyK: 0, glyUntil: 0, // 铁笼（技能）罩住的敌人、拔矢还射（技能）插着的箭、血瞳魔刃扫过的血光；刚烈魔印的层数
+    czSteps: null, czPot: null, czTigers: [], czLuo: [], caiN: 0, // 曹植：七步成诗的脚印、相煎何急的大釜；绣虎笔的墨虎、洛神赋的洛神；才高八斗数到第几次升级
     skyBlade: null, guanCracks: [], wenjiu: null, timeStop: 0, guanWaves: [], guanBlack: -9, flood: null, smjPhantom: null, // 神关羽：天刀、刀落处的地裂、温酒斩（时间静止到几时）、法相的威压圈、显圣那一黑、水淹七军；神魔技「武圣显灵」的法相
     ult: null, ultOn: ultOpen(origin.id), ultT: D.ult.first, ultReq: false, ultDimT: 0, ink: null, // 出身大招：正在放的那一招、这一局能不能放（三件军需都 9 级）、下次能放的时刻；书生的墨阵
     smj: smjLoadout(), smjReq: false, smjZone: null, smjDrT: 0, smjDr: 0, // 神魔技：这一局带的哪个（几级、冷却）；八阵图的阵；七探冲刺中的减伤
@@ -1547,6 +1579,7 @@ function killEnemy(e) {
     S.xbwN = Math.min(999, n0 + w); S.xbwT = S.t;
     if (n0 * XB.per < XB.max && S.xbwN * XB.per >= XB.max) addNumber(S.player.x, S.player.y - 56, `小霸王 · 伤害 +${Math.round(XB.max * 100)}%`, '#ffb08a', 15);
   }
+  if (e.beanT > S.t && !e.boss && !e.building) beanPass(e); // 煮豆燃萁：烧着的倒下了，火传给身边同一种的敌人
   raiseShade(e); // 幽冥：带印记的小兵可能化作死士
   // 血战：杀敌回血、叠战意
   const xz = !e.building && S.skills.find(s => s.id === 'xuezhan');
@@ -2012,7 +2045,7 @@ function achFuse(id) {
   achGet('fuseFirst');
   const A = achMeta(); A.fuse = A.fuse || [];
   if (!A.fuse.includes(id)) { A.fuse.push(id); achDirty(); }
-  if (FU.groups.every(G => A.fuse.includes(G.id))) achGet('fuseAll');
+  if (FU.groups.every(G => G.late || A.fuse.includes(G.id))) achGet('fuseAll'); // late：成就发布之后才加的组不算
 }
 // 一局结束（战死或收兵）
 function achRunEnd() {
@@ -2026,14 +2059,15 @@ function achRunEnd() {
 
 // 云存档：只在 TapTap 里有（tap.getCloudSaveManager）。进游戏时先下载云端那份和本机合并，之后有变化就上传（每分钟最多一次）。
 // 合并规则：局外进度取累计赚过金币更多的那份（一样多就取更新的，买装备不加累计金币）；最佳纪录取更好的；图鉴每位武将取次数更多的。
+// 没打完的那一局（buyi-run）也一起传：本机和文件备份都没了还能继续征战。放回来的规则见 takeRun。restored：本机文件备份读过了（没读过之前不许写）
 const CS = TT.cloudSave, CLOUD_KEYS = ['buyi-meta', 'buyi-best', 'buyi-slain'];
-const cloud = { uuid: null, ready: false, busy: false, dirty: false, lastUp: -1e9, timer: 0, state: '', err: '', upAt: 0, upErr: false };
+const cloud = { uuid: null, ready: false, restored: false, busy: false, dirty: false, lastUp: -1e9, timer: 0, state: '', err: '', upAt: 0, upErr: false };
 // 标题页写一行云存档的状态（state：load 正在同步 / ok 已同步 / err 没连上；空的不显示，网页版就是空的）。
 // 玩家说「存档没了」时，自己就能看出是没同步上、没上传成功，还是本机被清了
 function cloudNote() {
   const el = $('cloud-note'), hm = t => new Date(t).toTimeString().slice(0, 5);
   el.hidden = !cloud.state;
-  el.textContent = cloud.state === 'none' ? '云存档：这台设备上用不了，进度只存在本机' // TapTap 没给本机文件夹或云存档接口
+  el.textContent = cloud.state === 'none' ? (Store.bad && !fsOK() ? '云存档：这台设备上用不了，本机也存不了进度，关掉游戏就会没' : '云存档：这台设备上用不了，进度只存在本机') // TapTap 没给本机文件夹或云存档接口
     : cloud.state === 'load' ? '云存档：正在同步…'
     : cloud.state === 'err' ? `云存档：没连上${cloud.err ? `（${cloud.err}）` : ''}，30 秒后重试；进度先存在本机，连上后自动合并`
     : cloud.upErr ? '云存档：已连上，但上次上传没成功，稍后再传' : `云存档：已同步${cloud.upAt ? ` · ${hm(cloud.upAt)} 已上传` : ''}`;
@@ -2042,17 +2076,17 @@ const cloudState = (s, err) => { cloud.state = s; cloud.err = err || ''; cloudNo
 const cloudErr = e => String((e && (e.errMsg || e.message)) || '').replace(/^\w+:\s*fail\s*/i, '').slice(0, 40); // TapTap 的报错去掉「getArchiveList:fail」这种前缀
 function cloudOK() { const t = tapApi(); return !!(t && t.getCloudSaveManager && t.getFileSystemManager && t.env && t.env.USER_DATA_PATH); }
 const cloudFile = () => `${tapApi().env.USER_DATA_PATH}/${CS.name}.json`;
-const readKey = k => { try { return JSON.parse(localStorage.getItem(k)) || null; } catch (e) { return null; } };
+const readKey = k => { try { return JSON.parse(Store.getItem(k)) || null; } catch (e) { return null; } };
 function cloudLocal() { saveMeta(true); const o = {}; for (const k of CLOUD_KEYS) { const v = readKey(k); if (v) o[k] = v; } o.prefs = readPrefs(); return o; }
 // 设置（音乐、语音、静音、选卡暂停、镜头震动、特效、攻击目标）也跟着本机备份和云存档走（玩家说每进一局都要重新设置）：
 // 网页存储被清、换了设备，找回时只补本机没有的那几项，本机已经有的不动。不参与 mergeSaves，改了设置就标记上传
 const PREF_KEYS = ['buyi-music', 'buyi-voice', 'buyi-muted', 'buyi-pickpause', 'buyi-shake', 'buyi-fx', 'buyi-glow', 'buyi-aim'];
-function readPrefs() { const o = {}; try { for (const k of PREF_KEYS) { const v = localStorage.getItem(k); if (v !== null) o[k] = v; } } catch (e) { /* 存储不可用时忽略 */ } return o; }
-function savePref(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } cloudDirty(); }
+function readPrefs() { const o = {}; try { for (const k of PREF_KEYS) { const v = Store.getItem(k); if (v !== null) o[k] = v; } } catch (e) { /* 存储不可用时忽略 */ } return o; }
+function savePref(k, v) { try { Store.setItem(k, v); } catch (e) { /* ignore */ } cloudDirty(); }
 function restorePrefs(p) {
   if (!p) return false;
   let got = false;
-  try { for (const k of PREF_KEYS) if (typeof p[k] === 'string' && localStorage.getItem(k) === null) { localStorage.setItem(k, p[k]); got = true; } } catch (e) { return false; }
+  try { for (const k of PREF_KEYS) if (typeof p[k] === 'string' && Store.getItem(k) === null) { Store.setItem(k, p[k]); got = true; } } catch (e) { return false; }
   if (got) applyPrefs();
   return got;
 }
@@ -2073,15 +2107,16 @@ function mergeSaves(loc, cl) {
 }
 // 有变化：标记一下，由定时器按频率限制上传
 function cloudDirty() { if (cloud.ready) cloud.dirty = true; }
-function cloudUpload() {
-  if (!DBG.cloud || inBattle() || !cloud.ready || cloud.busy || !cloud.dirty || performance.now() - cloud.lastUp < CS.every * 1000) return;
+// leave：切到后台、关掉游戏，打着也传
+function cloudUpload(leave) {
+  if (!DBG.cloud || (inBattle() && !leave) || !cloud.ready || cloud.busy || !cloud.dirty || performance.now() - cloud.lastUp < CS.every * 1000) return;
   dbg('云存档上传');
   const t = tapApi(), cm = t.getCloudSaveManager(), fs = t.getFileSystemManager(), save = cloudLocal(), m = save['buyi-meta'] || {}, b = save['buyi-best'];
   cloud.busy = true; cloud.dirty = false; cloud.lastUp = performance.now();
   const fail = () => { cloud.busy = false; cloud.dirty = true; cloud.upErr = true; cloudNote(); }; // 失败了下一轮再传
   const meta = { name: CS.name, summary: `金币 ${m.gold || 0} · 最佳 Lv ${b ? b.lv : 0}`, playtime: Math.round(b ? b.t : 0) };
   try {
-    fs.writeFile({ filePath: cloudFile(), data: JSON.stringify(Object.assign({ v: 1, at: Date.now() }, save)), encoding: 'utf8', fail,
+    fs.writeFile({ filePath: cloudFile(), data: JSON.stringify(Object.assign({ v: 1, at: Date.now() }, save, { run: curRun() })), encoding: 'utf8', fail,
       success: () => {
         const done = { archiveMetaData: meta, archiveFilePath: cloudFile(), fail, success: r => { cloud.busy = false; cloud.upAt = Date.now(); cloud.upErr = false; cloudNote(); if (r && r.uuid) { cloud.uuid = r.uuid; setOwner(r.uuid); } } }; // 记下这台设备现在是哪个账号的存档
         if (cloud.uuid) cm.updateArchive(Object.assign({ archiveUUID: cloud.uuid }, done)); else cm.createArchive(done);
@@ -2096,15 +2131,15 @@ function cloudUpload() {
 // 列表里没有存档：本机记过编号的先当作这次没返回全，过一会儿再取，连着几次都没有才当作云端还没有（保留本机进度并上传）。
 // 第一次用到这个版本的老玩家（本机还没记过编号）照常合并。没取到云端列表（没网等）只会重试，不会当成换号
 const ACCT_KEYS = [...CLOUD_KEYS, 'buyi-run'], OWNER_KEY = 'buyi-cloud-uuid';
-const owner = () => { try { return localStorage.getItem(OWNER_KEY); } catch (e) { return null; } };
-function setOwner(uuid) { try { if (uuid) localStorage.setItem(OWNER_KEY, uuid); } catch (e) { /* ignore */ } }
+const owner = () => { try { return Store.getItem(OWNER_KEY); } catch (e) { return null; } };
+function setOwner(uuid) { try { if (uuid) Store.setItem(OWNER_KEY, uuid); } catch (e) { /* ignore */ } }
 // newIds：新账号名下全部存档的编号；以前在本机收起来过的（一份或几份）都并回来
 function switchAccount(oldId, newIds) {
   try {
     const stash = {};
-    for (const k of ACCT_KEYS) { const v = localStorage.getItem(k); if (v !== null) stash[k] = v; localStorage.removeItem(k); }
-    if (Object.keys(stash).length) localStorage.setItem('buyi-acct:' + oldId, JSON.stringify(stash));
-    localStorage.removeItem(OWNER_KEY);
+    for (const k of ACCT_KEYS) { const v = Store.getItem(k); if (v !== null) stash[k] = v; Store.removeItem(k); }
+    if (Object.keys(stash).length) Store.setItem('buyi-acct:' + oldId, JSON.stringify(stash));
+    Store.removeItem(OWNER_KEY); Store.removeItem(RUN_END); // 上一个账号什么时候打完的，跟这个账号没关系
   } catch (e) { /* 存储不可用时忽略 */ }
   META = null;
   recoverStash(id => newIds.includes(id), true);
@@ -2116,7 +2151,7 @@ function applySave(other) {
   restorePrefs(other && other.prefs); // 设置：只补本机没有的
   const r = mergeSaves(cloudLocal(), other || {});
   if (!r.fromCloud) return false;
-  for (const k of CLOUD_KEYS) { try { if (r.save[k]) localStorage.setItem(k, JSON.stringify(r.save[k])); } catch (e) { /* ignore */ } }
+  for (const k of CLOUD_KEYS) { try { if (r.save[k]) Store.setItem(k, JSON.stringify(r.save[k])); } catch (e) { /* ignore */ } }
   META = null;
   if (!$('title').hidden) { refreshTitle(); renderOrigins(); }
   cloudDirty();
@@ -2126,13 +2161,13 @@ const localEmpty = () => { const m = readKey('buyi-meta'); return !readKey('buyi
 // 找回以前被当成换号收起来的进度（本机的 buyi-acct:编号）：only 不传就全部并回来，传了只并编号对得上的；quiet：不弹「已找回」（换号时弹的是换号那句）
 function recoverStash(only, quiet) {
   let keys = [], got = false;
-  try { keys = Object.keys(localStorage).filter(k => k.startsWith('buyi-acct:') && (!only || only(k.slice(10)))); } catch (e) { return false; }
+  try { keys = Store.keys().filter(k => k.startsWith('buyi-acct:') && (!only || only(k.slice(10)))); } catch (e) { return false; }
   for (const k of keys) {
-    let o = null; try { o = JSON.parse(localStorage.getItem(k)); } catch (e) { /* 坏的当作没有 */ }
+    let o = null; try { o = JSON.parse(Store.getItem(k)); } catch (e) { /* 坏的当作没有 */ }
     const st = {};
     if (o) for (const kk of CLOUD_KEYS) if (o[kk]) { try { st[kk] = JSON.parse(o[kk]); } catch (e) { /* ignore */ } }
     if (applySave(st)) got = true;
-    try { if (o && o['buyi-run'] && localStorage.getItem('buyi-run') === null) localStorage.setItem('buyi-run', o['buyi-run']); localStorage.removeItem(k); } catch (e) { /* ignore */ } // 没打完的那一局也拿回来
+    try { if (o && o['buyi-run'] && Store.getItem('buyi-run') === null) Store.setItem('buyi-run', o['buyi-run']); Store.removeItem(k); } catch (e) { /* ignore */ } // 没打完的那一局也拿回来
   }
   if (got && !quiet) toast('', '', '已找回之前的进度', `金币 ${loadMeta().gold}`);
   return got;
@@ -2153,16 +2188,19 @@ function liveInfo() {
     boss: S.bossList.filter(b => !b.dead).map(b => b.def.name).join('、'), enemies: S.enemies.length, fx: S.effects.length + S.zones.length + S.particles.length + S.proj.length,
     fr: FR.txt, mode: fxLite() ? '精简' : '完整', cv: `${cv.width}×${cv.height}`, heap: m ? Math.round(m.usedJSHeapSize / 1048576) : 0, err: DBG.err.join(' | ') };
 }
-// fight：打的过程中定时写（5 秒一次的定时器在打的时候不写）
+// 没打完的这一局：在标题页是本机存着的那一局；结算页上的那局已经作废
+const curRun = () => (S ? (S.over ? null : snapshot()) : loadRun());
+// fight：打的过程中定时写（5 秒一次的定时器在打的时候不写）；'leave'：切到后台、关掉游戏，不带 live（不算闪退）
+// 文件里原来那份还没读过（TapTap 的接口来晚了）就先不写，免得把好的盖掉
 function backupWrite(fight) {
-  if (!fsOK() || (inBattle() && (!fight || !DBG.bak))) return;
-  const save = cloudLocal(); if (!save['buyi-meta']) return;
-  const run = S ? (S.over ? null : snapshot()) : loadRun(), live = inBattle() ? liveInfo() : null; // 在标题页：本机存着的那一局（结算页上的那局已经作废）
+  if (!cloud.restored || !fsOK() || (inBattle() && (!fight || !DBG.bak))) return;
+  const save = cloudLocal(), run = curRun(), live = inBattle() && fight !== 'leave' ? liveInfo() : null;
+  if (!save['buyi-meta'] && !run) return; // 什么都还没有
   const key = JSON.stringify(save) + (run ? `${run.t}/${run.kills}/${run.player.level}` : '') + (live ? 'L' : ''); // 暂停着的时候不重复写
   if (key === BAK.last) return;
   BAK.last = key;
   if (live) dbg('战斗备份');
-  try { tapApi().getFileSystemManager().writeFile({ filePath: backupFile(), data: JSON.stringify({ v: 2, at: Date.now(), owner: owner(), save, run, live }), encoding: 'utf8', fail: () => { BAK.last = ''; } }); } catch (e) { BAK.last = ''; }
+  try { tapApi().getFileSystemManager().writeFile({ filePath: backupFile(), data: JSON.stringify({ v: 2, at: Date.now(), owner: owner(), save, run, runEnd: runEnd(), live }), encoding: 'utf8', fail: () => { BAK.last = ''; } }); } catch (e) { BAK.last = ''; }
 }
 // 进游戏：把文件里那份并进本机，规则和云存档一样（金币取累计赚得多的、纪录取更好的、图鉴取多的）；只并同一个账号的（换号由云存档那边处理）。
 // 本机没有没打完的那一局、或者文件里的更新，就放回来（继续征战）。上次是打着打着没了的：标题页写明当时的情况，方便玩家截图
@@ -2173,9 +2211,9 @@ function backupRestore(done) {
         let o = null; try { o = JSON.parse(f.data); } catch (e) { /* 坏的当作没有 */ }
         const me = owner();
         if (o && o.save && !(o.owner && me && o.owner !== me)) {
-          const got = applySave(o.save), r = loadRun();
-          let run = false;
-          if (o.run && (!r || (r.saved || 0) < (o.run.saved || 0))) { try { localStorage.setItem(RUN_KEY, JSON.stringify(o.run)); run = true; } catch (e) { /* ignore */ } }
+          const got = applySave(o.save);
+          if ((o.runEnd || 0) > runEnd()) Store.setItem(RUN_END, o.runEnd);
+          const run = takeRun(o.run);
           if (o.live) crashFound(o.live, got || run);
           else if (got || run) afterLoader(() => toast('', '', '已从本机备份找回进度', `金币 ${loadMeta().gold}${run ? ' · 没打完的那一局可以继续征战' : ''}`));
           if (run && !$('title').hidden) refreshTitle();
@@ -2190,7 +2228,7 @@ let crashRec = readKey(CRASH_KEY);
 const crashText = c => `${new Date(c.at).toLocaleString('zh-CN', { hour12: false, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · ${c.origin} · ${c.where} ${fmtTime(c.t)} · Lv ${c.lv}` +
   `${c.boss ? ' · ' + c.boss : ''} · 敌 ${c.enemies} · 特效 ${c.fx} · ${c.mode} · 画布 ${c.cv}${c.heap ? ` · 内存 ${c.heap} MB` : ''}\n${c.fr}${c.err ? '\n出错：' + c.err : ''}`;
 function crashFound(c, got) {
-  crashRec = c; try { localStorage.setItem(CRASH_KEY, JSON.stringify(c)); } catch (e) { /* ignore */ }
+  crashRec = c; try { Store.setItem(CRASH_KEY, JSON.stringify(c)); } catch (e) { /* ignore */ }
   dbg('上次闪退', `${c.where} ${fmtTime(c.t)}`);
   const el = $('crash-note'); el.textContent = `上次异常退出（截这张图发给我们）：${crashText(c)}`; el.hidden = false;
   afterLoader(() => toast('', '', '上次好像闪退了', got ? `已从本机备份找回：金币 ${loadMeta().gold}${loadRun() ? '，那一局可以继续征战' : ''}` : '进度都在，没有丢'));
@@ -2202,11 +2240,32 @@ function cloudInit() {
   if (cloud.inited) return;
   cloud.inited = true;
   if (localEmpty()) recoverStash();
-  if (!fsOK()) { if (tapApi()) cloudState('none'); return; } // TapTap 里却没有本机文件夹：云存档、文件备份都用不了，标题页写明（网页版不写）
-  backupRestore(() => { // 先读备份再开始写，免得还没读就被本机的旧档盖掉
+  cloudWait(0);
+}
+// TapTap 的接口有时比游戏来得晚：以前这时就当成网页版，整次都不读备份、不连云存档，玩起来还把原来的备份盖成空的。现在每秒看一次，来了再开始，等一分钟还没有就算了。
+// TapTap 里却没有本机文件夹、云存档接口：用不了，标题页写明（网页版没有 tap，不写）
+function cloudWait(n) {
+  if (!fsOK()) {
+    if (n >= 5 && tapApi()) cloudState('none');
+    if (n < 60) setTimeout(() => cloudWait(n + 1), 1000);
+    return;
+  }
+  if (n) { hookTap(); if (!$('title').hidden) refreshTitle(); } // 来晚了的：切后台的监听、标题页的排行榜和成就按钮补上
+  let went = false;
+  const go = () => {
+    if (went) return;
+    went = true;
     cloud.timer = setInterval(() => { backupWrite(); cloudUpload(); }, 5000);
-    if (cloudOK()) cloudLoad(); else cloudState('none');
-  });
+    cloudStart(0);
+  };
+  backupRestore(() => { cloud.restored = true; go(); }); // 先读备份再开始写，免得还没读就被本机的旧档盖掉
+  setTimeout(go, 15000); // 读备份一直没回音：先连云存档
+}
+// 本机文件夹有了，云存档接口还没来：同样等一分钟
+function cloudStart(n) {
+  if (cloudOK()) { cloudLoad(); return; }
+  if (n >= 5) cloudState('none');
+  if (n < 60) setTimeout(() => cloudStart(n + 1), 1000);
 }
 // 存档的修改时间（字段名没写进文档，几种都认；都没有就当 0）
 const archiveTime = s => +(s.modifiedTime || s.modified_time || s.updatedTime || s.updated_time || s.updateTime || s.createdTime || 0) || 0;
@@ -2214,17 +2273,18 @@ function cloudLoad() {
   const t = tapApi(), cm = t.getCloudSaveManager(), fs = t.getFileSystemManager();
   const retry = e => { cloudState('err', cloudErr(e)); setTimeout(cloudLoad, 30000); };
   if (cloud.state !== 'err') cloudState('load'); // 重试时还显示上次没连上的原因
-  const start = (cl, many) => {
+  const start = (cl, many, run = cl && cl.run) => {
     restorePrefs(cl && cl.prefs); // 设置：只补本机没有的
-    const r = mergeSaves(cloudLocal(), cl || {});
-    if (r.fromCloud) {
-      for (const k of CLOUD_KEYS) { try { if (r.save[k]) localStorage.setItem(k, JSON.stringify(r.save[k])); } catch (e) { /* ignore */ } }
+    const r = mergeSaves(cloudLocal(), cl || {}), got = takeRun(run);
+    if (r.fromCloud || got) {
+      for (const k of CLOUD_KEYS) { try { if (r.save[k]) Store.setItem(k, JSON.stringify(r.save[k])); } catch (e) { /* ignore */ } }
       META = null;
       if (!$('title').hidden) { refreshTitle(); renderOrigins(); }
-      toast('', '', '云存档已同步', `金币 ${loadMeta().gold}`);
+      toast('', '', '云存档已同步', `金币 ${loadMeta().gold}${got ? ' · 没打完的那一局可以继续征战' : ''}`);
     }
     cloud.ready = true; cloudState('ok');
-    if (r.toCloud || many) cloud.dirty = true; // 几份合成了一份：合并结果传到留着的那份
+    const saved = x => (x && x.saved) || 0;
+    if (r.toCloud || many || saved(loadRun()) !== saved(run)) cloud.dirty = true; // 几份合成了一份：合并结果传到留着的那份
   };
   // 下载一份存档；坏的、下载失败的当作没有（only：留着的那份下载失败就整个重试）
   const fetchOne = (a, i, done, must) => {
@@ -2263,7 +2323,7 @@ function cloudLoad() {
           // 同一账号的几份：一份份下载，和留着的那份合并（规则同上：局外进度取累计金币多的，纪录取好的，图鉴取多的）
           let acc = o || {}, i = 0;
           const next = () => {
-            if (i >= rest.length) { start(acc, true); return; }
+            if (i >= rest.length) { start(acc, true, o && o.run); return; } // 没打完的那一局只认留着的那份：别的几份不再更新，里面的是旧的
             const a = rest[i++];
             fetchOne(a, i, x => { if (x) { const prefs = acc.prefs || x.prefs; acc = Object.assign(mergeSaves(acc, x).save, prefs ? { prefs } : {}); } next(); });
           };
@@ -3264,6 +3324,18 @@ function weaponTick(w, def, L, dt, p) {
         sfx('swing');
         break;
       }
+      case 'poemStep': { // 七步诗（曹植）：边走边写，每走 step 远落一个墨字，第七步炸一大圈；站着不动慢一半（落点走 strikes 的 'ink'）
+        const d = Math.min(150, w.px === undefined ? 0 : Math.hypot(p.x - w.px, p.y - w.py));
+        w.px = p.x; w.py = p.y; w.t -= dt;
+        w.acc = (w.acc || 0) + Math.max(d, p.speed * 0.5 * dt);
+        const step = L.step * Math.max(D.cdCap.minCd, p.cdMul);
+        if (w.acc < step || w.t > 0) break;
+        w.acc = Math.min(w.acc - step, step); w.t = 0.12;
+        w.n = (w.n || 0) % 7 + 1; w.c = ((w.c || 0) + 1) % CZ_POEM.length;
+        const big = w.n === 7, tt = big ? 0.25 : 0.35;
+        S.strikes.push({ kind: 'ink', big, ch: big ? '诗' : CZ_POEM[w.c], x: p.x + (big ? 0 : rand(-16, 16)), y: p.y + (big ? 0 : rand(-12, 12)), r: L.radius * p.areaMul * (big ? L.big : 1), t: tt, max: tt, dmg: L.dmg * (big ? L.bigK : 1) });
+        break;
+      }
       case 'incense': { // 荀令香炉：身边一圈淡香，烧圈里的敌人、让他们走不快（名将精英减半）
         const R = L.radius * p.areaMul;
         if (Math.random() < dt * 3) { const a = rand(0, TAU), rr = R * rand(0.3, 0.9); fxp({ type: 'smoke', x: p.x + Math.cos(a) * rr, y: p.y + Math.sin(a) * rr * 0.8, vx: 0, vy: -16, drag: 1, grow: 12, life: 1.1, rgb: '205,192,238', size: rand(7, 10) }); }
@@ -3977,6 +4049,18 @@ function updateSkills(dt) {
         S.wine.push({ x: p.x, y: p.y, R, born: S.t, until: S.t + L.dur, tick: L.tick, tt: 0, dmg: L.dmg, slow: 0, heal: L.heal, fu: true });
         for (let k = 0; k < 8; k++) { const a = rand(0, TAU); fxp({ type: 'ember', x: p.x, y: p.y, vx: Math.cos(a) * 200, vy: Math.sin(a) * 140 - 50, drag: 2.5, life: 0.5, rgb: '230,220,110', size: rand(5, 8) }); }
         addNumber(p.x, p.y - 34, '符水', '#e8f08a', 16);
+        sfx('pick');
+        break;
+      }
+      case 'beanFire': { // 煮豆燃萁（曹植）：定时点着敌人最密处；烧着的倒下时火传给同一种的（见 updateCZ、beanPass）
+        s.t -= dt; if (s.t > 0) break;
+        const tgt = densest(460);
+        if (!tgt) { s.t = 0.25; break; }
+        s.t = L.cd * p.cdMul;
+        const R = L.radius * p.areaMul;
+        near(tgt.x, tgt.y, R + 48, e => { if (!e.dead && !e.building && dist2(tgt.x, tgt.y, e.x, e.y) < (R + e.r) ** 2) beanIgnite(e, L); });
+        fxTex('ring', tgt.x, tgt.y, { w: R * 0.9, h: R * 0.9, rgb: '255,150,60', flat: 0.55, under: true, life: 0.45, grow: 2.1, core: 0.4 });
+        fxTex('flame', tgt.x, tgt.y - 30, { w: 60, h: 120, life: 0.7, fadeIn: 0.08, grow: 1.2 });
         sfx('pick');
         break;
       }
@@ -6610,6 +6694,85 @@ function runUlt(e, dt) {
         fxTex('pillar', e.x, e.y - 140, { w: 100, h: 320, rgb: '235,225,190', life: 0.8, sx: 0.5, core: 0.6 });
         sfx('boss'); U.phase = 1; U.t = 0.8;
       } else if (U.t <= 0) ultDone(e, 0.5);
+      break;
+    }
+    // ———— 曹植 ————
+    // 七步成诗：从你脚边起连着七个脚印，一个接一个亮，趁亮着踩上去；漏的那一步炸一团火，你脚下也落一团（见 updateCZ）
+    case 'sevenSteps': {
+      if (U.phase === 0) {
+        const light = u.light * (e.enraged ? 0.88 : 1);
+        S.czSteps = { boss: e, u, pts: czPath(u, e), k: 0, hits: 0, light, t: light + 0.5, dmg: DMG(u.dmg), done: [], born: S.t };
+        banner('曹植 · 七步成诗', '脚印亮起来就踩上去，一步接一步——漏一步，火就追着你炸过来');
+        sfx('boss'); U.phase = 1;
+      } else {
+        const C = S.czSteps;
+        if (!C || C.boss !== e) { ultDone(e, 0.4); break; }
+        if (C.k >= u.steps) {
+          const full = C.hits >= u.steps;
+          S.czSteps = null; ultDone(e, 0.6);
+          if (full) {
+            e.rootT = e.stunT = S.t + u.stun;
+            e.weakHeal = e.weakT > S.t ? e.weakHeal : 1; e.weakT = S.t + u.vulnT; e.weakDmg = u.vuln;
+            addNumber(e.x, e.y - e.r * 3.2, '诗成！', '#ffe08a', 26);
+            banner('七步诗成', `一步不差 · 曹植愣住 ${u.stun} 秒，${u.vulnT} 秒内受到的伤害 +${Math.round(u.vuln * 100)}%`);
+            screenFlash('235,225,190', 0.2); S.shake = Math.max(S.shake, 10); punch(0.4); sfx('win');
+          } else addNumber(p.x, p.y - 50, `踩中 ${C.hits} / ${u.steps} 步`, '#c8cff8', 18);
+        }
+      }
+      e.kvx = e.kvy = 0;
+      break;
+    }
+    // 醉闯司马门：驾车从画面外沿一条蛇形的道冲过你，一趟换一个方向；撞上被撞开，躲进弯里就没事
+    case 'drunkGate': {
+      if (U.phase === 0) {
+        if (U.k === undefined) { U.k = 0; U.dmg = DMG(u.dmg); banner('曹植 · 醉闯司马门', '马车沿弯弯曲曲的道冲过来——躲进弯里，或者跑到道外面'); sfx('boss'); }
+        U.a = (U.k ? U.a + Math.PI : toP) + rand(-0.6, 0.6);
+        U.pts = czLane(u, p.x, p.y, U.a);
+        const tt = u.tele * (e.enraged ? 0.88 : 1);
+        tele({ kind: 'path', pts: U.pts, w: u.laneW, life: tt, rgb });
+        smoke(e.x, e.y - 20, 5, '70,64,90', 14, 16, 0.6);
+        e.x = U.pts[0][0]; e.y = U.pts[0][1]; e.mounted = true; U.ang = Math.atan2(U.pts[1][1] - e.y, U.pts[1][0] - e.x);
+        U.i = 0; U.hit = false; U.phase = 1; U.t = tt;
+      } else if (U.phase === 1) {
+        if (U.t <= 0) { U.phase = 2; U.dashing = true; sfx('swing'); S.shake = Math.max(S.shake, 6); }
+      } else if (U.phase === 2) {
+        let left = u.speed * dt;
+        while (left > 0 && U.i < U.pts.length - 1) { // 沿折线走
+          const [tx, ty] = U.pts[U.i + 1], d = Math.hypot(tx - e.x, ty - e.y);
+          if (d > 0.01) U.ang = Math.atan2(ty - e.y, tx - e.x);
+          if (d > left) { e.x += Math.cos(U.ang) * left; e.y += Math.sin(U.ang) * left; left = 0; }
+          else { e.x = tx; e.y = ty; U.i++; left -= d; }
+        }
+        for (let i = 0; i < 2; i++) fxp({ type: 'dust', x: e.x + rand(-12, 12), y: e.y + e.r * 0.5, vx: -Math.cos(U.ang) * 100 + rand(-40, 40), vy: -Math.sin(U.ang) * 100, drag: 3, grow: 26, life: 0.5, rgb: '120,100,72', size: rand(8, 14) });
+        if (Math.random() < 0.5) fxp({ type: 'spark', x: e.x + rand(-10, 10), y: e.y - 30, vx: rand(-160, 160), vy: rand(-220, -60), drag: 2, life: 0.5, rgb: '255,220,150', size: 2.4 }); // 泼出来的酒
+        if (!U.hit && dist2(p.x, p.y, e.x, e.y) < (u.laneW / 2 + p.r) ** 2) {
+          U.hit = true; hurtPlayer(U.dmg, null, e);
+          const side = Math.sign(Math.cos(U.ang) * (p.y - e.y) - Math.sin(U.ang) * (p.x - e.x)) || 1;
+          p.kvx += -Math.sin(U.ang) * side * 520; p.kvy += Math.cos(U.ang) * side * 520;
+          impact(p.x, p.y, 70, rgb, 0.8); S.shake = Math.max(S.shake, 9); sfx('slam');
+        }
+        if (U.i >= U.pts.length - 1) {
+          U.dashing = false; U.k++;
+          if (U.k < u.passes + (e.enraged ? 1 : 0)) { U.phase = 3; U.t = u.gap; }
+          else { e.mounted = false; smoke(e.x, e.y - 20, 6, '120,100,72', 14, 18, 0.7); addNumber(e.x, e.y - e.r * 3, '醉倒了', '#ffd98a', 20); ultDone(e, 1.6); }
+        }
+      } else if (U.phase === 3 && U.t <= 0) U.phase = 0;
+      e.kvx = e.kvy = 0;
+      break;
+    }
+    // 相煎何急（血过半）：一口大釜、一圈火墙，釜对面多出一个你的影子（和你正好相反）；火同时往你和影子脚下烧（见 updateCZ）
+    case 'twinBurn': {
+      if (U.phase === 0) {
+        const a = toP + Math.PI, x = p.x + Math.cos(a) * u.potD, y = p.y + Math.sin(a) * u.potD;
+        S.czPot = { boss: e, u, x, y, R: u.cageR, born: S.t, until: S.t + u.dur, gapT: 0.9, spots: [], dmg: DMG(u.dmg) };
+        const b = Math.hypot(e.x - x, e.y - y) > 1 ? angleTo(x, y, e.x, e.y) : a;
+        e.x = x + Math.cos(b) * (u.cageR + 60); e.y = y + Math.sin(b) * (u.cageR + 60);
+        banner('曹植 · 相煎何急', '釜的对面是你的影子，影子被烧到你也受伤——实线、虚线的火圈都要躲');
+        fxTex('ring', x, y, { w: 160, h: 160, rgb: '255,140,60', life: 0.6, grow: 3.2, core: 0.4, flat: 0.6 });
+        groundImpact(x, y, 120); S.shake = Math.max(S.shake, 10); sfx('slam');
+        U.phase = 1; U.t = u.dur + 1;
+      } else if (!S.czPot || S.czPot.boss !== e || U.t <= 0) { S.czPot = null; ultDone(e, 0.8); }
+      e.kvx = e.kvy = 0;
       break;
     }
     case 'kiteBomb': {
@@ -10156,11 +10319,12 @@ function updateJM(dt) {
   updateHY(dt); // 黄月英
   updateMZ(dt); // 魔甄姬
   updateGL(dt); // 甘宁、吕蒙
+  updateCZ(dt); // 曹植
   if (S.mxBashi && (S.mxBashi.boss.dead || !S.mxBashi.boss.ult)) S.mxBashi = null;
   if (S.mxBlind && (S.mxBlind.boss.dead || !S.mxBlind.boss.ult)) S.mxBlind = null;
 }
-function drawJMUnder() { drawJwPass(); drawXtGaze(); drawBashi(); drawArrowBacks(); drawXSUnder(); drawHYUnder(); drawMZUnder(); drawGLUnder(); }
-function drawJMOver() { drawJwCage(); drawCageTraps(); drawSbSweeps(); drawTong(); drawXSOver(); drawHYOver(); drawGLOver(); }
+function drawJMUnder() { drawJwPass(); drawXtGaze(); drawBashi(); drawArrowBacks(); drawXSUnder(); drawHYUnder(); drawMZUnder(); drawGLUnder(); drawCZUnder(); }
+function drawJMOver() { drawJwCage(); drawCageTraps(); drawSbSweeps(); drawTong(); drawXSOver(); drawHYOver(); drawGLOver(); drawCZOver(); }
 
 // —— 姜维 · 铁笼山 ——
 // 每帧：把你关在笼里（闪现出去也被拽回来）；锈栏打断后口子那一段能走出去，走出去就不管了。笼外每隔一会儿四面射来弩箭
@@ -14441,8 +14605,8 @@ function updateBoss(e, dt) {
         const v = g.volley, n = v.count + (e.enraged ? 2 : 0), spread = v.spread * (n / v.count);
         for (let i = 0; i < n; i++) {
           const a = toP + (n > 1 ? (i / (n - 1) - 0.5) * spread : 0);
-          const kind = v.arrow ? 'bigArrow' : v.petal ? 'petal' : v.ice ? 'icicle' : v.fan ? 'fan' : v.lantern ? 'lantern' : v.butterfly ? 'butterfly' : v.wisp ? 'wisp' : v.note ? 'note' : undefined; // 女将：花瓣 / 冰棱 / 飞扇 / 莲灯 / 蝴蝶 / 音符
-          S.eproj.push({ kind, wrgb: v.wrgb, rgb: v.arrow ? v.wrgb : undefined, x: e.x, y: e.y - 14, vx: Math.cos(a) * v.speed, vy: Math.sin(a) * v.speed, r: v.big ? 10 : kind ? 9 : 6, big: v.big, dmg: v.dmg * e.dmg / g.dmg, life: 2.6, spin: rand(0, TAU), spinRate: kind === 'fan' ? 16 : kind === 'petal' ? 5 : 0, chill: v.ice ? 1.2 : v.chill || 0 });
+          const kind = v.arrow ? 'bigArrow' : v.petal ? 'petal' : v.ice ? 'icicle' : v.fan ? 'fan' : v.lantern ? 'lantern' : v.butterfly ? 'butterfly' : v.wisp ? 'wisp' : v.note ? 'note' : v.glyph ? 'glyph' : undefined; // glyph：曹植的墨字。女将：花瓣 / 冰棱 / 飞扇 / 莲灯 / 蝴蝶 / 音符
+          S.eproj.push({ kind, ch: v.glyph ? CZ_POEM[Math.floor(Math.random() * CZ_POEM.length)] : undefined, wrgb: v.wrgb, rgb: v.arrow ? v.wrgb : undefined, x: e.x, y: e.y - 14, vx: Math.cos(a) * v.speed, vy: Math.sin(a) * v.speed, r: v.big ? 10 : kind ? 9 : 6, big: v.big, dmg: v.dmg * e.dmg / g.dmg, life: 2.6, spin: rand(0, TAU), spinRate: kind === 'fan' ? 16 : kind === 'petal' ? 5 : 0, chill: v.ice ? 1.2 : v.chill || 0 });
         }
         if (v.petal) petals(e.x, e.y - 20, 10, 140);
         else if (v.ice) shards(e.x, e.y - 20, 6, 160, 7);
@@ -14574,7 +14738,7 @@ function startBossAttack(e) {
     const m = g.meteor, n = m.count + (e.enraged ? 3 : 0), spread = 160 * (g.aoe || 1);
     for (let i = 0; i < n; i++) {
       const ox = i ? rand(-spread, spread) : 0, oy = i ? rand(-spread, spread) : 0;
-      S.hazards.push({ x: p.x + ox, y: p.y + oy, r: m.radius, t: m.delay + i * 0.08, max: m.delay + i * 0.08, dmg: m.dmg * e.dmg / g.dmg, rgb: m.rgb, bolt: m.bolt, petal: m.petal, ice: m.ice, page: m.page, water: m.water, kite: m.kite, wisp: m.wisp });
+      S.hazards.push({ x: p.x + ox, y: p.y + oy, r: m.radius, t: m.delay + i * 0.08, max: m.delay + i * 0.08, dmg: m.dmg * e.dmg / g.dmg, rgb: m.rgb, bolt: m.bolt, petal: m.petal, ice: m.ice, page: m.page, water: m.water, kite: m.kite, wisp: m.wisp, ink: m.ink });
     }
     e.state = 'recover'; e.stateT = 0.6;
   }
@@ -15056,7 +15220,7 @@ function updateProjectiles(dt) {
       S.effects.push({ kind: 'blast', x: h.x, y: h.y, r: h.r, life: 0.4, max: 0.4, enemy: true, rgb: h.rgb });
       fxTex('ring', h.x, h.y, { w: h.r * 2, h: h.r * 2, rgb: h.rgb || '255,140,60', under: true, life: 0.35, grow: 1.6, core: 0.4 });
       if (h.chainDrop) { darkBurst(h.x, h.y, h.r); S.shake = Math.max(S.shake, 6); h.dead = true; continue; }
-      if (h.petal || h.ice || h.page || h.water || h.kite || h.wisp) { // 女将的落点：樱花绽开 / 冰棱破地 / 书页炸散 / 水花 / 纸鸢
+      if (h.petal || h.ice || h.page || h.water || h.kite || h.wisp || h.ink) { // 女将的落点：樱花绽开 / 冰棱破地 / 书页炸散 / 水花 / 纸鸢
         fxTex('burst', h.x, h.y - h.r * 0.2, { w: h.r * 2.2, h: h.r * 2.2, rgb: h.rgb, life: 0.35, grow: 1.4, rot: rand(0, TAU), core: 0.25, a: 0.55 });
         if (h.petal) petals(h.x, h.y - 10, 14, h.r * 3);
         else if (h.ice) {
@@ -15064,6 +15228,7 @@ function updateProjectiles(dt) {
           S.decals.push({ kind: 'frost', x: h.x, y: h.y, r: h.r, life: 2, max: 2 });
           if (S.decals.length > 16) S.decals.shift();
         } else if (h.water) waterSplash(h.x, h.y, h.r);
+        else if (h.ink) inkSplash(h.x, h.y, h.r);
         else if (h.wisp) for (let i = 0; i < 8; i++) fxp({ type: 'ember', x: h.x + rand(-h.r, h.r) * 0.4, y: h.y - 10, vx: rand(-60, 60), vy: rand(-200, -80), drag: 1.5, life: 0.7, rgb: h.rgb || '110,240,200', size: rand(8, 14) }); // 鬼火窜起
         else if (h.kite) for (let i = 0; i < 6; i++) fxp({ type: 'fly', x: h.x, y: h.y - 12, vx: rand(-180, 180), vy: rand(-200, 40), drag: 2.4, life: 0.8, rgb: '215,180,255', size: rand(5, 8), rot: rand(-0.5, 0.5), seed: rand(0, 9) });
         else { pages(h.x, h.y - 10, 10, h.r * 3); glint(h.x, h.y - 10, h.r * 0.8, '255,215,140', 0.25); }
@@ -15234,6 +15399,9 @@ function updateStrikes(dt) {
     if (s.kind === 'bell' || s.kind === 'bellEcho') { // 锦帆铃：一响一圈金光；铜铃落地后铃声在原地再荡一圈
       fxTex('ring', s.x, s.y, { w: s.r * 1.2, h: s.r * 1.2, rgb: '255,215,120', life: 0.3, grow: 1.8, core: 0.4, flat: 0.6 });
       if (s.kind === 'bell' && s.echo) S.strikes.push({ kind: 'bellEcho', x: s.x, y: s.y, r: s.r * 1.3, t: s.echo, max: s.echo, dmg: s.dmg * s.echoK, el: s.el, dsrc: s.dsrc });
+    } else if (s.kind === 'ink') { // 七步诗：墨字炸开；第七步一大圈
+      if (fxRoom(s.x, s.y, s.r)) S.effects.push({ kind: 'blast', x: s.x, y: s.y, r: s.r, life: s.big ? 0.36 : 0.24, max: s.big ? 0.36 : 0.24, rgb: s.big ? '175,185,255' : '115,125,215', dim: s.big ? 0.4 : 0.28 });
+      if (s.big) { fxTex('ring', s.x, s.y, { w: s.r, h: s.r, rgb: '185,195,255', life: 0.35, grow: 2, core: 0.45, flat: 0.6, under: true }); S.shake = Math.max(S.shake, 2); }
     } else if (s.kind === 'rock') {
       groundImpact(s.x, s.y, s.r, '140,120,90');
       for (let i = 0; i < 7; i++) particle(s.x, s.y - 6, i % 2 ? '#7a6a58' : '#5a4e42', 320);
@@ -15508,6 +15676,18 @@ function castShenbing(sb) {
       const R = def.ringR * p.areaMul, cx = p.x, cy = p.y;
       S.lmRobes.push({ x: cx, y: cy, n: def.n, ringR: R, born: S.t, until: S.t + 0.75, spin: rand(0, TAU) });
       later(0.42, () => { hitCircle(cx, cy, R, dmg, def.kb); fxTex('ring', cx, cy, { w: R * 1.6, h: R * 1.6, rgb, life: 0.35, grow: 1.4, core: 0.5, flat: 0.6 }); sfx('slam'); });
+      break;
+    }
+    case 'inkTiger': { // 绣虎笔：写一个斗大的「虎」，化成墨虎朝敌群扑出去（见 updateCZ）
+      S.czTigers.push({ x: p.x, y: p.y, a, wait: 0.35, left: def.runL * p.areaMul, speed: def.speed, w: def.runW * Math.sqrt(p.areaMul), dmg, boom: dmg * def.boom, R: def.radius * p.areaMul, stun: def.stun, hitSet: new Set(), born: S.t });
+      sfx('pick');
+      break;
+    }
+    case 'luoGoddess': { // 洛神赋：洛神绕着你飞，从身边一圈圈往外绕，扫到的敌人受伤、冻住，最后冰花绽开（见 updateCZ）
+      S.czLuo.push({ t: 0, dur: def.dur, a0: a, turns: def.turns, R: def.orbitR * p.areaMul, w: def.sweepW, dmg, freeze: def.freeze, hitCd: def.hitCd, bloomR: def.bloomR * p.areaMul, bloom: dmg * def.bloom, hits: new Map(), x: p.x, y: p.y, fx: 1, pts: [], rgb });
+      fxTex('ring', p.x, p.y, { w: 130, h: 130, rgb, life: 0.5, grow: 2.6, core: 0.5 });
+      shards(p.x, p.y - 20, 8, 180, 7);
+      sfx('pick');
       break;
     }
     case 'slam': { // 开山神斧：飞到敌群上空劈下
@@ -16319,6 +16499,313 @@ function drawGanScreen() {
   }
 }
 
+// ============ 曹植 · 绣虎（第五章，2026-12-11）============
+// 七步成诗（S.czSteps：地上七个脚印）、醉闯司马门（runUlt 的 drunkGate，沿蛇形的道）、相煎何急（S.czPot：大釜、火墙、影子、火圈）。
+// 他掉的：七步诗（兵器 poemStep，落点 strikes 'ink'）、煮豆燃萁（技能 beanFire，e.beanT）、才高八斗（物品，见 applyChoice）、绣虎笔（神兵 inkTiger，S.czTigers）；
+// 和甄姬的洛神寒笛融成洛神赋（luoGoddess，S.czLuo）
+const CZ_POEM = '煮豆燃豆萁豆在釜中泣本是同根生相煎何太急';
+// 七步成诗的脚印：从你脚边起，先朝远离他的方向，一步一拐；落在土垒里的换个方向
+function czPath(u, e) {
+  const p = S.player, pts = []; let x = p.x, y = p.y, a = angleTo(e.x, e.y, p.x, p.y) + rand(-0.7, 0.7), side = Math.random() < 0.5 ? 1 : -1;
+  for (let i = 0; i < u.steps; i++) {
+    let nx = x, ny = y, na = a;
+    for (let t = 0; t < 8; t++) {
+      na = a + side * rand(0.3, 0.95) + (t > 3 ? rand(-1.6, 1.6) : 0);
+      nx = x + Math.cos(na) * u.pace; ny = y + Math.sin(na) * u.pace;
+      if (!(S.terrOn && terrSolid(nx, ny))) break;
+    }
+    a = na; x = nx; y = ny; pts.push([x, y, a]);
+    if (Math.random() < 0.65) side = -side;
+  }
+  return pts;
+}
+// 醉闯司马门的道：过 (cx, cy)、朝 a 方向的一条正弦弯道
+function czLane(u, cx, cy, a) {
+  const n = 60, side = Math.random() < 0.5 ? 1 : -1, ux = Math.cos(a), uy = Math.sin(a), pts = [];
+  for (let i = 0; i <= n; i++) {
+    const s = (i / n - 0.5) * u.lineL, off = Math.sin(TAU * s / u.waveL) * u.amp * side;
+    pts.push([cx + ux * s - uy * off, cy + uy * s + ux * off]);
+  }
+  return pts;
+}
+// 相煎何急：一轮火——一团照你脚下，再有几团落在你或影子附近；放之前先确认你跑得到的地方还有空（不会必中）
+function czVolley(C) {
+  const p = S.player, u = C.u, sx = 2 * C.x - p.x, sy = 2 * C.y - p.y, list = [[p.x, p.y]], n = u.n + (C.boss.enraged ? 1 : 0), gap = u.fireR + p.r + 4;
+  const safe = L => {
+    for (let k = 0; k < 24; k++) for (const d of [70, 100, 130]) {
+      const a = k / 24 * TAU, x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d, dp = Math.hypot(x - C.x, y - C.y);
+      if (dp > C.R - p.r || dp < 62) continue;
+      if (L.every(([cx, cy]) => Math.hypot(x - cx, y - cy) > gap && Math.hypot(x - (2 * C.x - cx), y - (2 * C.y - cy)) > gap)) return true;
+    }
+    return false;
+  };
+  for (let i = 0; i < n; i++) for (let t = 0; t < 14; t++) {
+    const a = rand(0, TAU), d = rand(75, 190), x = (i % 2 ? p.x : sx) + Math.cos(a) * d, y = (i % 2 ? p.y : sy) + Math.sin(a) * d, dp = Math.hypot(x - C.x, y - C.y);
+    if (dp > C.R - 10 || dp < 70 || !safe(list.concat([[x, y]]))) continue;
+    list.push([x, y]); break;
+  }
+  const tt = u.tele * (C.boss.enraged ? 0.92 : 1);
+  for (const [x, y] of list) C.spots.push({ x, y, t: tt, max: tt });
+}
+// 煮豆燃萁：点着一个敌人（L：这一级的数值）；倒下时传给身边同一种的
+function beanIgnite(e, L) {
+  if (!(e.beanT > S.t)) e.beanTick = S.t + 0.3;
+  e.beanT = S.t + L.dur; e.beanL = L;
+}
+function beanPass(e) {
+  const x = e.x, y = e.y, type = e.type, L = e.beanL;
+  if (!L || !type) return;
+  later(0.08, () => {
+    const pool = [];
+    near(x, y, L.passR, o => { if (!o.dead && o !== e && o.type === type && !(o.beanT > S.t) && dist2(x, y, o.x, o.y) < L.passR ** 2) pool.push(o); });
+    pool.sort((a, b) => dist2(x, y, a.x, a.y) - dist2(x, y, b.x, b.y));
+    for (const o of pool.slice(0, L.pass)) {
+      beanIgnite(o, L);
+      if (!lateFx() && onView(o.x, o.y, 0)) for (let k = 1; k < 5; k++) fxp({ type: 'ember', x: x + (o.x - x) * k / 5, y: y - 14 + (o.y - y) * k / 5, vx: rand(-20, 20), vy: rand(-50, -20), drag: 2, life: 0.35, rgb: '255,150,60', size: rand(5, 8) });
+    }
+  });
+}
+function updateCZ(dt) {
+  const p = S.player;
+  // —— 七步成诗：踩中就亮下一个，漏了就炸 ——
+  const C = S.czSteps;
+  if (C) {
+    if (C.boss.dead || !C.boss.ult || C.boss.ult.u !== C.u) S.czSteps = null;
+    else if (C.k < C.pts.length) {
+      const [x, y] = C.pts[C.k];
+      C.t -= dt;
+      if (dist2(p.x, p.y, x, y) < (C.u.footR + p.r * 0.5) ** 2) {
+        C.hits++; C.done.push({ i: C.k, ok: true, at: S.t });
+        addNumber(x, y - 30, CZ_POEM[C.k], '#ffe9b0', 24);
+        fxTex('ring', x, y, { w: 60, h: 60, rgb: '255,225,150', life: 0.35, grow: 2, core: 0.45, flat: 0.6, under: true });
+        sfx('pick'); C.k++; C.t = C.light;
+      } else if (C.t <= 0) {
+        addHazard(x, y, C.u.boomR, C.u.fuse, C.dmg, '255,120,50', { burn: true, burnT: C.u.fireT, burnDmg: C.dmg * 0.25 });
+        addHazard(p.x, p.y, C.u.chaseR, C.u.chaseT, C.dmg, '255,120,50'); // 漏一步：火也追着你脚下来（不然站着不理就没事）
+        C.done.push({ i: C.k, ok: false, at: S.t }); C.k++; C.t = C.light;
+      }
+    }
+  }
+  // —— 相煎何急：火墙圈住你，釜挡路；火圈到时间，你或影子在里面就受伤 ——
+  const K = S.czPot;
+  if (K) {
+    if (K.boss.dead || S.t > K.until || !K.boss.ult || K.boss.ult.u !== K.u) S.czPot = null;
+    else {
+      const dx = p.x - K.x, dy = p.y - K.y, d = Math.hypot(dx, dy) || 0.01;
+      if (d > K.R - p.r) { const k = (K.R - p.r) / d; p.x = K.x + dx * k; p.y = K.y + dy * k; }
+      else if (d < 44 + p.r) { const k = (44 + p.r) / d; p.x = K.x + dx * k; p.y = K.y + dy * k; }
+      if ((K.gapT -= dt) <= 0 && S.t < K.until - K.u.tele - 0.1) { K.gapT = K.u.gap * (K.boss.enraged ? 0.9 : 1); czVolley(K); }
+      const sx = 2 * K.x - p.x, sy = 2 * K.y - p.y, rr = (K.u.fireR + p.r * 0.5) ** 2;
+      for (const q of K.spots) {
+        if ((q.t -= dt) > 0) continue;
+        q.dead = true;
+        const me = dist2(p.x, p.y, q.x, q.y) < rr, sh = dist2(sx, sy, q.x, q.y) < rr;
+        if (me || sh) { const was = p.iframes; hurtPlayer(K.dmg, null, K.boss); if (!me && !was) addNumber(p.x, p.y - 46, '影子被烧', '#ffb070', 16); }
+        fxFoe = true;
+        explosion(q.x, q.y, K.u.fireR, true);
+        fxTex('flame', q.x, q.y - 34, { w: 70, h: 130, life: 0.55, fadeIn: 0.06, grow: 1.2 });
+        fxFoe = false;
+      }
+      if (K.spots.some(q => q.dead)) { sfx('slam'); K.spots = K.spots.filter(q => !q.dead); }
+      for (let i = 0; i < 2; i++) { const a = rand(0, TAU); fxp({ type: 'ember', x: K.x + Math.cos(a) * K.R, y: K.y + Math.sin(a) * K.R, vx: 0, vy: rand(-80, -30), drag: 1, life: 0.5, rgb: Math.random() < 0.5 ? '255,120,40' : '255,190,80', size: rand(6, 11) }, true); }
+      if (Math.random() < 0.5) fxp({ type: 'ember', x: K.x + rand(-24, 24), y: K.y + 20, vx: 0, vy: rand(-70, -30), drag: 1, life: 0.4, rgb: '255,150,60', size: rand(5, 9) });
+    }
+  }
+  // —— 煮豆燃萁：烧着的敌人半秒跳一次伤害 ——
+  if (S.skills.some(s => s.id === 'zhudou')) for (const e of S.enemies) {
+    if (e.dead || !(e.beanT > S.t) || S.t < e.beanTick) continue;
+    e.beanTick = S.t + 0.5;
+    if (Math.random() < (lateFx() ? 0.15 : 0.6) && onView(e.x, e.y, 0)) embers(e.x, e.y - e.r, 2, '255,150,60', 30, 50, 5, 0.5);
+    hitEnemy(e, e.beanL.dmg, { quiet: true, el: 'fire', noEl: true, color: '#ffb060', src: 's:zhudou' });
+  }
+  // —— 绣虎笔：墨虎先写成一个字，再扑出去，沿途每个敌人挨一下，到头炸开 ——
+  if (S.czTigers.length) {
+    for (const t of S.czTigers) {
+      srcEach(t); // 战报：记在神兵名下
+      if ((t.wait -= dt) > 0) { t.x = p.x; t.y = p.y; continue; }
+      const st = Math.min(t.left, t.speed * dt);
+      t.x += Math.cos(t.a) * st; t.y += Math.sin(t.a) * st; t.left -= st;
+      near(t.x, t.y, t.w / 2 + 48, e => { if (!e.dead && !t.hitSet.has(e.id) && dist2(t.x, t.y, e.x, e.y) < (t.w / 2 + e.r) ** 2) { t.hitSet.add(e.id); hitEnemy(e, t.dmg, { kb: 180, kbAngle: t.a, quiet: true }); } });
+      if (Math.random() < 0.7) fxp({ type: 'smoke', x: t.x + rand(-16, 16), y: t.y - 16 + rand(-14, 14), vx: -Math.cos(t.a) * 80, vy: -Math.sin(t.a) * 80, drag: 3, grow: 16, life: 0.4, rgb: '22,20,40', size: rand(7, 12) });
+      if (t.left <= 0) {
+        t.dead = true;
+        hitCircle(t.x, t.y, t.R, t.boom, 220, t.stun);
+        inkSplash(t.x, t.y, t.R);
+        fxTex('ring', t.x, t.y, { w: t.R, h: t.R, rgb: '150,165,240', life: 0.35, grow: 2, core: 0.45, flat: 0.6 });
+        S.shake = Math.max(S.shake, 5); sfx('slam');
+      }
+    }
+    srcEach(null);
+    S.czTigers = S.czTigers.filter(t => !t.dead);
+  }
+  // —— 洛神赋：洛神绕着你飞，扫到的受伤、冻住；飞完冰花绽开 ——
+  if (S.czLuo.length) {
+    for (const f of S.czLuo) {
+      srcEach(f);
+      f.t += dt;
+      const k = Math.min(1, f.t / f.dur), th = f.a0 + f.turns * TAU * k, r = f.R * Math.min(1, 0.35 + k * 0.8);
+      f.x = p.x + Math.cos(th) * r; f.y = p.y + Math.sin(th) * r * 0.85; f.fx = -Math.sin(th) >= 0 ? 1 : -1;
+      f.pts.unshift([f.x, f.y]); if (f.pts.length > 18) f.pts.pop();
+      near(f.x, f.y, f.w / 2 + 48, e => {
+        if (e.dead || dist2(f.x, f.y, e.x, e.y) > (f.w / 2 + e.r) ** 2 || S.t - (f.hits.has(e.id) ? f.hits.get(e.id) : -9) < f.hitCd) return;
+        f.hits.set(e.id, S.t);
+        hitEnemy(e, f.dmg, { kb: 60, kbAngle: angleTo(p.x, p.y, e.x, e.y), quiet: true });
+        luoChill(e, f.freeze);
+      });
+      if (Math.random() < 0.8) fxp({ type: 'snow', x: f.x + rand(-20, 20), y: f.y - rand(0, 60), vx: rand(-20, 20), vy: rand(10, 40), drag: 1, life: 0.8, size: rand(3, 6), rot: rand(0, TAU), spin: rand(-3, 3) });
+      if (Math.random() < 0.3) fxp({ type: 'petal', x: f.x + rand(-14, 14), y: f.y - rand(10, 60), vx: rand(-30, 30), vy: rand(10, 40), drag: 1, life: 0.9, rgb: '215,235,255', size: rand(4, 6), rot: rand(0, TAU), spin: rand(-6, 6), seed: rand(0, 9) });
+      if (k >= 1) {
+        f.dead = true;
+        near(p.x, p.y, f.bloomR + 48, e => { if (!e.dead && dist2(p.x, p.y, e.x, e.y) < (f.bloomR + e.r) ** 2) { hitEnemy(e, f.bloom, { kb: 140, kbAngle: angleTo(p.x, p.y, e.x, e.y), quiet: true }); luoChill(e, f.freeze); } });
+        fxTex('ring', p.x, p.y, { w: f.bloomR * 0.7, h: f.bloomR * 0.7, rgb: f.rgb, life: 0.5, grow: 2.9, core: 0.45, flat: 0.65 });
+        shards(p.x, p.y - 16, 22, f.bloomR * 1.6, 9);
+        S.shake = Math.max(S.shake, 6); sfx('slam');
+      }
+    }
+    srcEach(null);
+    S.czLuo = S.czLuo.filter(f => !f.dead);
+  }
+}
+// 洛神扫到：小兵冻住，名将、精英走不快
+function luoChill(e, sec) {
+  if (e.dead || e.building) return;
+  if (e.boss || e.ai) { e.slowF = e.slowT > S.t ? Math.min(e.slowF, 0.6) : 0.6; e.slowT = Math.max(e.slowT || 0, S.t + sec + 0.6); }
+  else { e.frozenT = Math.max(e.frozenT || 0, S.t + sec); e.stunT = Math.max(e.stunT || 0, S.t + sec); }
+}
+// —— 画 ——
+// 墨：溅开的墨点
+function inkSplash(x, y, R) {
+  for (let i = 0; i < 10; i++) { const a = rand(0, TAU); fxp({ type: 'smoke', x, y: y - 6, vx: Math.cos(a) * R * rand(1, 3), vy: Math.sin(a) * R * rand(0.6, 2) - 40, drag: 4, grow: 14, life: rand(0.35, 0.6), rgb: i % 3 ? '22,20,40' : '70,75,130', size: rand(6, 11) }); }
+}
+function drawInkBlob(x, y, s) {
+  ctx.globalCompositeOperation = 'lighter'; FX.glow(ctx, x, y, s * 2.4, '120,130,220', 0.5); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  ctx.fillStyle = '#14121f'; ctx.strokeStyle = 'rgba(170,180,240,0.9)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(x, y - s * 1.7); ctx.quadraticCurveTo(x + s * 1.3, y, x, y + s); ctx.quadraticCurveTo(x - s * 1.3, y, x, y - s * 1.7); ctx.closePath(); ctx.fill(); ctx.stroke();
+}
+// 斗大的字（缓存）：绣虎笔的「虎」、七步诗的「诗」
+function bigGlyph(ch, px, fill, edge) {
+  const ck = `bigGlyph|${ch}|${px}|${fill}`;
+  let s = spriteCache.get(ck);
+  if (s) return s;
+  const w = px * 1.4, sc = DPR * ZOOM, c = document.createElement('canvas');
+  c.width = c.height = Math.ceil(w * sc);
+  const g = c.getContext('2d');
+  g.scale(sc, sc); g.font = `${px}px ${DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  g.lineWidth = px * 0.1; g.strokeStyle = edge; g.strokeText(ch, w / 2, w / 2 + px * 0.04); g.fillStyle = fill; g.fillText(ch, w / 2, w / 2 + px * 0.04);
+  s = { c, w, h: w }; spriteCache.set(ck, s);
+  return s;
+}
+// 七步诗（兵器）落下的墨字
+function drawInkChar(s, k) {
+  if (s.big) {
+    ctx.strokeStyle = `rgba(175,185,255,${0.3 + 0.4 * k})`; ctx.lineWidth = 2; ctx.setLineDash([8, 8]); ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    const G = bigGlyph('诗', 44, '#efe9ff', 'rgba(24,18,46,0.95)'), z = 1.5 - 0.5 * k;
+    ctx.globalAlpha = Math.min(1, k * 3); ctx.drawImage(G.c, s.x - G.w * z / 2, s.y - 30 - G.h * z / 2, G.w * z, G.h * z); ctx.globalAlpha = 1;
+    return;
+  }
+  const G = glyphSprite(s.ch), z = 1.3 - 0.4 * k;
+  ctx.globalAlpha = Math.min(0.9, k * 4); ctx.drawImage(G.c, s.x - G.w * z / 2, s.y - (1 - k) * 22 - G.h * z / 2, G.w * z, G.h * z); ctx.globalAlpha = 1;
+}
+// 一只脚印（朝 a）
+function drawFootprint(x, y, a, s) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(a + Math.PI / 2);
+  ctx.beginPath(); // 布鞋底：前掌宽、足弓收一点、后跟圆
+  ctx.moveTo(-s * 0.05, -s * 0.85); ctx.bezierCurveTo(s * 0.5, -s * 0.85, s * 0.42, -s * 0.1, s * 0.24, s * 0.2);
+  ctx.bezierCurveTo(s * 0.36, s * 0.95, -s * 0.34, s * 0.95, -s * 0.24, s * 0.25); ctx.bezierCurveTo(-s * 0.36, 0, -s * 0.52, -s * 0.8, -s * 0.05, -s * 0.85);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+function drawCZUnder() {
+  const p = S.player, C = S.czSteps;
+  for (const e of S.bossList) { // 醉闯司马门：车在跑的时候，道还留着淡淡的影子
+    const U = e.ult;
+    if (!U || U.u.type !== 'drunkGate' || U.phase !== 2) continue;
+    ctx.strokeStyle = 'rgba(150,165,240,0.16)'; ctx.lineWidth = U.u.laneW; ctx.lineJoin = 'round'; ctx.beginPath();
+    for (let i = U.i; i < U.pts.length; i++) { const [x, y] = U.pts[i]; if (i === U.i) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+    ctx.stroke();
+  }
+  if (C) {
+    const R = C.u.footR, SEVEN = '一二三四五六七';
+    for (const q of C.done) { // 走过的：踩中是金色，漏了是暗红
+      const [x, y, a] = C.pts[q.i], k = clamp(1 - (S.t - q.at) / 2.5, 0, 1);
+      ctx.globalAlpha = 0.6 * k; ctx.fillStyle = q.ok ? '#ffe3a0' : '#b8442a'; drawFootprint(x, y, a, 24); ctx.globalAlpha = 1;
+    }
+    if (C.k < C.pts.length) {
+      const [x, y, a] = C.pts[C.k], f = clamp(C.t / C.light, 0, 1), nx = C.pts[C.k + 1], hurry = f < 0.35, blink = hurry ? 0.6 + 0.4 * Math.sin(S.t * 26) : 1, rgb = hurry ? '255,140,80' : '255,225,150';
+      if (nx) { // 下一步：淡淡地先露出来
+        ctx.strokeStyle = 'rgba(200,210,255,0.35)'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 8]); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(nx[0], nx[1]); ctx.stroke();
+        ctx.beginPath(); ctx.arc(nx[0], nx[1], R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+        ctx.globalAlpha = 0.35; ctx.fillStyle = '#cfd6ff'; drawFootprint(nx[0], nx[1], nx[2], 24); ctx.globalAlpha = 1;
+      }
+      ctx.strokeStyle = `rgba(${rgb},0.5)`; ctx.lineWidth = 2; ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(x, y); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = `rgba(${rgb},${0.22 * blink})`; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill();
+      ctx.strokeStyle = `rgba(${rgb},0.35)`; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = `rgba(${rgb},${0.95 * blink})`; ctx.beginPath(); ctx.arc(x, y, R, -Math.PI / 2, -Math.PI / 2 + TAU * f); ctx.stroke(); // 还剩多久
+      ctx.fillStyle = `rgba(255,240,205,${0.9 * blink})`; drawFootprint(x, y, a, 28);
+      ctx.font = `900 17px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(20,16,12,0.85)';
+      const t = `第${SEVEN[C.k]}步`; ctx.strokeText(t, x, y - R - 12); ctx.fillStyle = '#ffe9b8'; ctx.fillText(t, x, y - R - 12);
+    }
+  }
+  const K = S.czPot;
+  if (K) {
+    const sx = 2 * K.x - p.x, sy = 2 * K.y - p.y, a = Math.min(1, (S.t - K.born) / 0.3, (K.until - S.t) / 0.3 + 0.2), u = K.u;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = clamp(a, 0, 1); // 火墙
+    ctx.strokeStyle = 'rgba(255,110,40,0.4)'; ctx.lineWidth = 30; ctx.beginPath(); ctx.arc(K.x, K.y, K.R, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = `rgba(255,220,140,${0.55 + 0.25 * Math.sin(S.t * 18)})`; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(K.x, K.y, K.R, 0, TAU); ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(210,200,255,0.4)'; ctx.lineWidth = 2; ctx.setLineDash([6, 8]); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(sx, sy); ctx.stroke(); ctx.setLineDash([]);
+    for (const q of K.spots) { // 火圈：实线是真的，虚线是照到对面的
+      const k = 1 - q.t / q.max, mx = 2 * K.x - q.x, my = 2 * K.y - q.y;
+      ctx.fillStyle = 'rgba(255,110,45,0.16)'; ctx.beginPath(); ctx.arc(q.x, q.y, u.fireR, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(255,110,45,0.34)'; ctx.beginPath(); ctx.arc(q.x, q.y, u.fireR * k, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,150,80,0.9)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(q.x, q.y, u.fireR, 0, TAU); ctx.stroke();
+      ctx.fillStyle = 'rgba(190,150,255,0.12)'; ctx.beginPath(); ctx.arc(mx, my, u.fireR, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(190,150,255,0.24)'; ctx.beginPath(); ctx.arc(mx, my, u.fireR * k, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(215,185,255,0.95)'; ctx.lineWidth = 2.5; ctx.setLineDash([9, 7]); ctx.beginPath(); ctx.arc(mx, my, u.fireR, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    }
+    drawDafu(K.x, K.y);
+    if (lastPlayerSpr) { // 影子：你的小人染成暗紫，左右反过来
+      const sp = tintSprite(lastPlayerSpr, '40,10,70');
+      ctx.globalCompositeOperation = 'lighter'; FX.glow(ctx, sx, sy - 14, 34, '170,120,255', 0.45); ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 0.85; ctx.save(); ctx.translate(sx, sy + p.r * 0.6); ctx.scale(-(p.fx || 1), 1); ctx.drawImage(sp.c, -sp.w / 2, -sp.h, sp.w, sp.h); ctx.restore(); ctx.globalAlpha = 1;
+    }
+  }
+}
+// 大釜：有美术图（props/dafu.png）就用图，没有就画一口三足铜釜，底下烧着火
+function drawDafu(x, y) {
+  ctx.globalCompositeOperation = 'lighter'; FX.glow(ctx, x, y + 14, 70, '255,120,40', 0.45 + 0.1 * Math.sin(S.t * 9)); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(x, y + 30, 52, 16, 0, 0, TAU); ctx.fill();
+  const art = window.Assets.get('prop:dafu');
+  if (art) { const w = 124, h = w * art.naturalHeight / art.naturalWidth; ctx.drawImage(art, x - w / 2, y + 40 - h, w, h); return; }
+  ctx.fillStyle = '#4a3820'; ctx.strokeStyle = '#1d140a'; ctx.lineWidth = 2;
+  for (const dx of [-30, 0, 30]) { ctx.beginPath(); ctx.rect(x + dx - 5, y + 8, 10, 26); ctx.fill(); ctx.stroke(); }
+  const g = ctx.createLinearGradient(x - 44, 0, x + 44, 0); g.addColorStop(0, '#5c4826'); g.addColorStop(0.45, '#a88a4e'); g.addColorStop(1, '#4a3820');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 46, y - 22); ctx.quadraticCurveTo(x - 50, y + 24, x, y + 24); ctx.quadraticCurveTo(x + 50, y + 24, x + 46, y - 22); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#7a6236'; ctx.beginPath(); ctx.ellipse(x, y - 22, 48, 15, 0, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#6f7a3a'; ctx.beginPath(); ctx.ellipse(x, y - 21, 40, 11, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#b8c070'; for (let i = 0; i < 5; i++) { const b = (S.t * 1.4 + i * 0.37) % 1; ctx.globalAlpha = 1 - b; ctx.beginPath(); ctx.arc(x - 26 + i * 13, y - 21 - b * 9, 2 + 3 * b, 0, TAU); ctx.fill(); } // 豆羹翻滚
+  ctx.globalAlpha = 1;
+}
+function drawCZOver() {
+  for (const t of S.czTigers) { // 墨虎：斗大的「虎」字（先写出来，再扑出去）
+    const G = bigGlyph('虎', 64, '#17142a', 'rgba(190,200,255,0.95)'), w0 = clamp(1 - t.wait / 0.35, 0, 1), z = t.wait > 0 ? 0.5 + 0.6 * w0 : 1.15 + 0.08 * Math.sin(S.t * 22), y = t.y - 34;
+    ctx.globalCompositeOperation = 'lighter'; FX.glow(ctx, t.x, y, 60, '150,165,240', 0.45); ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = t.wait > 0 ? w0 : 1; ctx.drawImage(G.c, t.x - G.w * z / 2, y - G.h * z / 2, G.w * z, G.h * z); ctx.globalAlpha = 1;
+  }
+  if (S.czLuo.length) ownPhase(true); // 你的神兵：跟着自动光效上限、「光效」档
+  for (const f of S.czLuo) { // 洛神：淡蓝的甄姬身影，身后两条水袖
+    const a = clamp(Math.min(f.t / 0.25, (f.dur - f.t) / 0.3), 0, 1);
+    if (f.pts.length > 2) for (const [off, rgb] of [[0, '200,230,255'], [14, '235,245,255']]) {
+      ctx.strokeStyle = `rgba(${rgb},${0.4 * a})`; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath();
+      f.pts.forEach(([x, y], i) => { const yy = y - 40 + off + Math.sin(S.t * 8 + i * 0.7) * 5; if (i) ctx.lineTo(x, yy); else ctx.moveTo(x, yy); }); ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'lighter'; FX.glow(ctx, f.x, f.y - 34, 60, f.rgb, 0.5 * a); ctx.globalCompositeOperation = 'source-over';
+    const spr = tintSprite(unitSprite('zhenji', D.generals.zhenji.look, 74, false, ''), '170,215,255');
+    ctx.globalAlpha = 0.85 * a; ctx.save(); ctx.translate(f.x, f.y - 8 + Math.sin(S.t * 5) * 4); ctx.scale(f.fx, 1); ctx.drawImage(spr.c, -spr.w / 2, -spr.h, spr.w, spr.h); ctx.restore(); ctx.globalAlpha = 1;
+  }
+  if (S.czLuo.length) { ownPhase(false); ctx.globalAlpha = 1; }
+}
+
 // ============ 章节地形（2026-11-20 用户定）============
 // 地图按 cell 分格，约 density 的格子里有一块（整块落在自己那一格里，判断时只看自己那一格）。每局一个种子，同一块地一直在同一个地方。
 // 每章一种（data.js 的 chapters[].terrain）：一 麦田、二 洛阳残垣、三 官道、四 浅滩、五 拒马阵、六 瘴气沼泽；无尽征途混着出，修罗无尽没有。
@@ -17010,7 +17497,7 @@ function openChoices(mode, gid, legend, preset) { // preset：直接用这几张
     sfx('level');
   } else {
     $('lu-title').textContent = `升级 · Lv ${p.level}`;
-    $('lu-sub').textContent = `${rankOf(p.level)} · 按 1/2/3 或点选（${pickPause ? '已暂停' : '不暂停'}）${S.pendingLevels ? ` · 还有 ${S.pendingLevels} 次` : ''}`;
+    $('lu-sub').textContent = `${rankOf(p.level)} · 按 1/2/3 或点选（${pickPause ? '已暂停' : '不暂停'}）${S.pendingLevels ? ` · 还有 ${S.pendingLevels} 次` : ''}${caigaoNext() ? ' · 才高八斗：这次连升两级' : ''}`;
     sfx('level');
   }
   const box = $('lu-cards');
@@ -17198,10 +17685,24 @@ function gearReset() {
 }
 // 选了一张卡：生效，关掉选择栏，弹下一个
 function applyChoice(o) {
+  const cai = S.passives.caigao && S.choice && S.choice.mode === 'level'; // 才高八斗：已经有了才数这一次
   gainChoice(o);
+  if (cai) caigaoPick(o);
   $('levelup').hidden = true;
   S.choice = null; rerollDrop();
   nextModal();
+}
+// 才高八斗（曹植的宝物）：每升 every 次级，那一次选的卡再升一级（放弃的、庆功酒不算；属性已满、随从已满的留到下一次）
+const caigaoNext = () => !!S.passives.caigao && S.caiN + 1 >= D.passives.caigao.caigao.every;
+function caigaoPick(o) {
+  if (o.kind === 'heal') return;
+  if (!caigaoNext()) { S.caiN++; return; }
+  if (o.kind === 'element' && S.elements[o.id] >= D.elements[o.id].levels.length) return;
+  if (o.kind === 'recruit' && allyCount(o.id) >= (S.origin.recruitMax || 99)) return;
+  S.caiN = 0;
+  gainChoice(o);
+  addNumber(S.player.x, S.player.y - 62, '才高八斗 · 连升两级', '#ffe08a', 18);
+  glint(S.player.x, S.player.y - 30, 40, '255,225,150', 0.3);
 }
 // 放弃（2026-11-12，玩家反馈「三个没学过的技能只能强迫学」；11-01 定过升级选项要有放弃）：这一次什么都不要、也不补偿，接着弹排队的下一个
 // 按钮点一下变红「再点放弃」，2 秒内再点才算，免得边打边选时误触丢了奖励
@@ -17558,7 +18059,7 @@ function gearSpent(gear) {
 }
 function loadMeta() {
   if (META) return META;
-  try { META = JSON.parse(localStorage.getItem('buyi-meta')) || null; } catch (e) { META = null; }
+  try { META = JSON.parse(Store.getItem('buyi-meta')) || null; } catch (e) { META = null; }
   META = Object.assign({ gold: 0, total: 0, gear: {} }, META || {});
   // V-20261105 里看过「广告加金币」的存档：金币、累计金币成了 NaN，存盘后是 null（显示「金 null」，原来的余额已经找不回来）。不是正常数字的归 0
   let bad = false;
@@ -17578,7 +18079,7 @@ function saveMeta(now) {
   if (!now && t - metaSaveT < 1500) { clearTimeout(saveMeta.pending); saveMeta.pending = setTimeout(() => saveMeta(true), 1600); return; }
   if (!META || !META._dirty) return; // 只有金币或装备变了才写，避免两个网页互相覆盖
   metaSaveT = t; delete META._dirty; META.at = Date.now(); // at：云存档合并时比新旧用
-  try { localStorage.setItem('buyi-meta', JSON.stringify(META)); } catch (e) { /* 存储不可用时忽略 */ }
+  try { Store.setItem('buyi-meta', JSON.stringify(META)); } catch (e) { /* 存储不可用时忽略 */ }
   cloudDirty();
 }
 const gearLv = id => loadMeta().gear[id] || 0;
@@ -17808,7 +18309,7 @@ function snapshot() {
     weapons: S.weapons.map(w => ({ id: w.id, lv: w.lv })), skills: S.skills.map(s => ({ id: s.id, lv: s.lv })),
     passives: S.passives, elements: S.elements, shenbing: S.shenbing.map(s => ({ gid: s.gid, lv: s.lv, parts: s.parts })), // parts：融合神兵是哪几件并成的
     bonus: S.bonus, blessings: S.blessings, allies: [...S.allies.filter(a => !a.until).map(a => a.type), ...S.allyQueue.map(q => q.type)], allyPower: S.allyPower, // 待归队的也存上，继续征战时直接回来
-    dmgBy: S.dmgBy, dmgT0: S.dmgT0, healBy: S.healBy, adRerolls: S.adRerolls || undefined, shibieT0: S.shibieT0 || undefined,
+    dmgBy: S.dmgBy, dmgT0: S.dmgT0, healBy: S.healBy, adRerolls: S.adRerolls || undefined, shibieT0: S.shibieT0 || undefined, caiN: S.caiN || undefined,
     terrSeed: S.terrSeed, terrSeen: S.terrSeen || undefined, // 地形的种子：继续征战时地还在原来的地方
     qy: S.qy || undefined, qyNext: S.qyNext, qyLast: S.qyLast, qyWx: S.qyWx || undefined, qyBook: S.qyBook || undefined, qyCharm: S.qyCharm || undefined, // 奇遇（救援、古墓的兵不存，读档后就没了）
     defeated: S.defeated, seen: S.seen, sbPity: S.sbPity, goldRun: S.goldRun, startDmg: S.startDmg, xpMul: S.xpMul,
@@ -17825,10 +18326,22 @@ function snapshot() {
 function saveRun() {
   const snap = snapshot();
   if (!snap) return;
-  try { localStorage.setItem(RUN_KEY, JSON.stringify(snap)); } catch (e) { /* 存储不可用时忽略 */ }
+  try { Store.setItem(RUN_KEY, JSON.stringify(snap)); } catch (e) { /* 存储不可用时忽略 */ }
+  cloudDirty();
 }
-function loadRun() { try { return JSON.parse(localStorage.getItem(RUN_KEY)) || null; } catch (e) { return null; } }
-function clearRun() { try { localStorage.removeItem(RUN_KEY); } catch (e) { /* ignore */ } }
+function loadRun() { try { return JSON.parse(Store.getItem(RUN_KEY)) || null; } catch (e) { return null; } }
+// 打完了、开了新局：记下时间，文件备份、云端里比这更早的那一局不再放回来（还没来得及重传的，不能死了又活过来）
+const RUN_END = 'buyi-run-end';
+function clearRun() { Store.removeItem(RUN_KEY); Store.setItem(RUN_END, Date.now()); cloudDirty(); }
+const runEnd = () => { const t = +Store.getItem(RUN_END) || 0; return t > Date.now() ? 0 : t; }; // 时间在以后的：手机改过时间，不算
+// 文件备份、云存档里没打完的那一局：本机没有、或者本机的更旧，就放回来（继续征战）。已经在打了就不动。放回来了返回 true
+function takeRun(run) {
+  if (S || !run || !run.player || !D.origins.some(o => o.id === run.origin)) return false;
+  const r = loadRun(), at = run.saved || 0;
+  if ((r && (r.saved || 0) >= at) || at <= runEnd()) return false;
+  Store.setItem(RUN_KEY, JSON.stringify(run));
+  return true;
+}
 function continueRun() {
   const r = loadRun();
   if (!r) return;
@@ -17836,7 +18349,7 @@ function continueRun() {
   newState(r.origin);
   const p = S.player;
   for (const k of ['t', 'kills', 'ch', 'chStart', 'chapterT', 'nextBossOk', 'evIdx', 'draws', 'endless', 'endlessStart', 'endlessT', 'lastBoss', 'bossBag', 'bossRound',
-    'passives', 'elements', 'bonus', 'blessings', 'allyPower', 'defeated', 'sbPity', 'goldRun', 'dmgBy', 'dmgT0', 'healBy', 'adRerolls', 'shibieT0', 'terrSeed', 'terrSeen', 'qy', 'qyNext', 'qyLast', 'qyWx', 'qyBook', 'qyCharm', 'startDmg', 'xpMul', 'forgeReady', 'pendingLevels', 'eliteT', 'buildingT', 'ultT', 'qiaoDone', 'specialDone', 'revived', 'adGold', 'gateRound', 'gateAgainAt', 'shenRound', 'shenAgainAt', 'zhugeRound', 'zhugeAgainAt', 'mowangRound', 'mowangAgainAt', 'guanRound', 'guanAgainAt', 'guojiaRound', 'guojiaAgainAt', 'caoRound', 'caoAgainAt', 'jiaoRound', 'jiaoAgainAt', 'moxiaRound', 'moxiaAgainAt', 'mozhenRound', 'mozhenAgainAt', 'maRound', 'maAgainAt', 'achKills', 'achBuilt', 'revivedAt', 'jxKills', 'noRank', 'shura', 'endlessPick', 'smiteT', 'dpsSaved', 'shuraGa', 'soulRun', 'fuseNo', 'fuseAsk', 'orders', 'orderT']) if (r[k] !== undefined) S[k] = r[k];
+    'passives', 'elements', 'bonus', 'blessings', 'allyPower', 'defeated', 'sbPity', 'goldRun', 'dmgBy', 'dmgT0', 'healBy', 'adRerolls', 'shibieT0', 'caiN', 'terrSeed', 'terrSeen', 'qy', 'qyNext', 'qyLast', 'qyWx', 'qyBook', 'qyCharm', 'startDmg', 'xpMul', 'forgeReady', 'pendingLevels', 'eliteT', 'buildingT', 'ultT', 'qiaoDone', 'specialDone', 'revived', 'adGold', 'gateRound', 'gateAgainAt', 'shenRound', 'shenAgainAt', 'zhugeRound', 'zhugeAgainAt', 'mowangRound', 'mowangAgainAt', 'guanRound', 'guanAgainAt', 'guojiaRound', 'guojiaAgainAt', 'caoRound', 'caoAgainAt', 'jiaoRound', 'jiaoAgainAt', 'moxiaRound', 'moxiaAgainAt', 'mozhenRound', 'mozhenAgainAt', 'maRound', 'maAgainAt', 'achKills', 'achBuilt', 'revivedAt', 'jxKills', 'noRank', 'shura', 'endlessPick', 'smiteT', 'dpsSaved', 'shuraGa', 'soulRun', 'fuseNo', 'fuseAsk', 'orders', 'orderT']) if (r[k] !== undefined) S[k] = r[k];
   setShura(S.shura);
   S.weapons = r.weapons.map(w => ({ id: w.id, lv: w.lv, t: 0.3 }));
   S.skills = r.skills.map(s => ({ id: s.id, lv: s.lv, t: 1 }));
@@ -17870,7 +18383,7 @@ const SAVE_KEYS = ['buyi-meta', 'buyi-run', 'buyi-best', 'buyi-slain'];
 function exportCode() {
   if (S && !S.over) saveRun();
   saveMeta(true);
-  const o = {}; for (const k of SAVE_KEYS) { try { const v = localStorage.getItem(k); if (v) o[k] = JSON.parse(v); } catch (e) { /* ignore */ } }
+  const o = {}; for (const k of SAVE_KEYS) { try { const v = Store.getItem(k); if (v) o[k] = JSON.parse(v); } catch (e) { /* ignore */ } }
   return 'BUYI1:' + btoa(unescape(encodeURIComponent(JSON.stringify(o))));
 }
 function importCode(text) {
@@ -17879,10 +18392,11 @@ function importCode(text) {
   let o; try { o = JSON.parse(decodeURIComponent(escape(atob(m[1])))); } catch (e) { return '存档码不完整，请完整复制后再粘贴'; }
   // 存档码读进来的那一局不计排行榜：存档码是明文，有人改了等级再导入刷榜（2026-11 榜上出现一万多级）。换机转移金币、装备、图鉴照常
   if (o['buyi-run']) o['buyi-run'] = Object.assign({}, o['buyi-run'], { noRank: 1 });
-  for (const k of SAVE_KEYS) { try { if (o[k]) localStorage.setItem(k, JSON.stringify(o[k])); else if (k === 'buyi-run') localStorage.removeItem(k); } catch (e) { return '这台设备不能保存数据（可能是无痕模式）'; } }
+  for (const k of SAVE_KEYS) { try { if (o[k]) Store.setItem(k, JSON.stringify(o[k])); else if (k === 'buyi-run') Store.removeItem(k); } catch (e) { /* ignore */ } }
   META = null;
   const meta = loadMeta(); meta._dirty = true; saveMeta(true); // 读了存档码：当作最新的进度，传到云端
   BAK.last = ''; backupWrite();
+  if (Store.bad && !fsOK()) return '读进来了，但这台设备不能保存数据（可能是无痕模式），关掉网页就会没';
   return `已读取：金币 ${meta.gold}${o['buyi-run'] ? '，含一局未打完的征战（这一局不计排行榜）' : ''}`;
 }
 function openSaveCode() {
@@ -17912,20 +18426,20 @@ function refreshTitle() {
 // 最佳纪录只存在本机浏览器里，不影响下一局的强度
 function betterBest(a, b) { return (a.lv || 0) !== (b.lv || 0) ? (a.lv || 0) > (b.lv || 0) : a.t > b.t; } // 先比等级，一样再比坚持时间（老存档没有 lv 的按 0 算）
 function loadBest() {
-  try { return JSON.parse(localStorage.getItem('buyi-best')) || null; } catch (e) { return null; }
+  try { return JSON.parse(Store.getItem('buyi-best')) || null; } catch (e) { return null; }
 }
 function saveBest(rec) {
-  try { localStorage.setItem('buyi-best', JSON.stringify(rec)); } catch (e) { /* ignore */ }
+  try { Store.setItem('buyi-best', JSON.stringify(rec)); } catch (e) { /* ignore */ }
   cloudDirty();
 }
 // 图鉴只记录斩过哪些武将，仅用于展示
 function loadSlain() {
-  try { return JSON.parse(localStorage.getItem('buyi-slain')) || {}; } catch (e) { return {}; }
+  try { return JSON.parse(Store.getItem('buyi-slain')) || {}; } catch (e) { return {}; }
 }
 function markSlain(gid) {
   const s = loadSlain();
   s[gid] = (s[gid] || 0) + 1;
-  try { localStorage.setItem('buyi-slain', JSON.stringify(s)); } catch (e) { /* ignore */ }
+  try { Store.setItem('buyi-slain', JSON.stringify(s)); } catch (e) { /* ignore */ }
   cloudDirty();
 }
 function nameOf(id) { const d = defOf(kindOf(id), id); return d ? d.name : id; }
@@ -18132,6 +18646,8 @@ function togglePause() {
 }
 
 function startGame(originId) {
+  // 新玩家第一次开局：选卡时默认暂停（好几条评价说升级时不停、来不及看卡）；以前玩过的照旧不动，暂停菜单里随时能改
+  if (Store.getItem('buyi-pickpause') === null && localEmpty() && !Object.keys(loadSlain()).length && !loadRun()) { pickPause = true; savePref('buyi-pickpause', '1'); audioLabels(); }
   clearRun();
   audio();
   joy.on = false;
@@ -18340,7 +18856,7 @@ var blinkRestore = () => {}; // 开局时再放一次位置（页面刚打开时
   const restore = () => { // 存的是占屏幕宽高的比例，转屏、换窗口大小也大致在同一个地方
     if (innerWidth < 100 || innerHeight < 100) return; // 页面还没排好版（比如后台标签页）时先不放
     let s = null;
-    try { s = JSON.parse(localStorage.getItem(POS_KEY)); } catch (e) { /* ignore */ }
+    try { s = JSON.parse(Store.getItem(POS_KEY)); } catch (e) { /* ignore */ }
     if (s && isFinite(s.fx) && isFinite(s.fy)) place(s.fx * innerWidth, s.fy * innerHeight);
   };
   bb.addEventListener('pointerdown', e => {
@@ -18360,7 +18876,7 @@ var blinkRestore = () => {}; // 开局时再放一次位置（页面刚打开时
     clearTimeout(press.timer);
     if (press.drag) { // 放下：记住位置
       const rc = bb.getBoundingClientRect();
-      try { localStorage.setItem(POS_KEY, JSON.stringify({ fx: (rc.left + rc.width / 2) / innerWidth, fy: (rc.top + rc.height / 2) / innerHeight })); } catch (err) { /* ignore */ }
+      try { Store.setItem(POS_KEY, JSON.stringify({ fx: (rc.left + rc.width / 2) / innerWidth, fy: (rc.top + rc.height / 2) / innerHeight })); } catch (err) { /* ignore */ }
       bb.classList.remove('dragging');
     } else if (!cancel && S && !S.over) S.blinkReq = true; // 轻点：闪现
     press = null;
@@ -18408,7 +18924,7 @@ $('btn-fx').addEventListener('click', () => {
   fxMode = fxMode === 'auto' ? 'full' : fxMode === 'full' ? 'lite' : 'auto';
   if (fxMode === 'auto') { autoLite = false; fps.slowT = 0; }
   savePref('buyi-fx', fxMode);
-  try { if (fxMode === 'auto') localStorage.removeItem('buyi-fx-auto'); } catch (e) { /* ignore */ }
+  try { if (fxMode === 'auto') Store.removeItem('buyi-fx-auto'); } catch (e) { /* ignore */ }
   fxLabel(); fxRes();
 });
 fxLabel();
@@ -18422,11 +18938,11 @@ glowLabel();
 // 从本机备份 / 云存档补回设置之后（见 restorePrefs）：重新读一遍，按钮文字和音乐跟着变
 function applyPrefs() {
   try {
-    musicOn = localStorage.getItem('buyi-music') !== '0'; voiceOn = localStorage.getItem('buyi-voice') !== '0'; muted = localStorage.getItem('buyi-muted') === '1';
-    pickPause = localStorage.getItem('buyi-pickpause') === '1'; shakeOn = localStorage.getItem('buyi-shake') !== '0';
-    fxMode = ['full', 'lite'].includes(localStorage.getItem('buyi-fx')) ? localStorage.getItem('buyi-fx') : 'auto';
-    const gm = localStorage.getItem('buyi-glow'); if (GLOW_MODES.some(m => m[0] === gm)) glowMode = gm;
-    const a = localStorage.getItem('buyi-aim'); if (AIM_MODES.some(m => m[0] === a)) aimMode = a;
+    musicOn = Store.getItem('buyi-music') !== '0'; voiceOn = Store.getItem('buyi-voice') !== '0'; muted = Store.getItem('buyi-muted') === '1';
+    pickPause = Store.getItem('buyi-pickpause') === '1'; shakeOn = Store.getItem('buyi-shake') !== '0';
+    fxMode = ['full', 'lite'].includes(Store.getItem('buyi-fx')) ? Store.getItem('buyi-fx') : 'auto';
+    const gm = Store.getItem('buyi-glow'); if (GLOW_MODES.some(m => m[0] === gm)) glowMode = gm;
+    const a = Store.getItem('buyi-aim'); if (AIM_MODES.some(m => m[0] === a)) aimMode = a;
   } catch (e) { return; }
   $('btn-sound').textContent = muted ? '静' : '声';
   audioLabels(); aimLabel(); fxLabel(); glowLabel(); fxRes(); Music.refresh();
@@ -18447,9 +18963,11 @@ audioLabels();
 // 浏览器要求先有一次点击 / 按键才能出声：标题界面第一次操作时就把音乐放起来
 // 之后每次触摸也都检查一下：广告、切后台回来后，声音没在走就 resume 或重建（iOS 老版本只认 touchend）
 for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, checkAudio, { capture: true, passive: true });
+// 切到后台、关掉游戏：本机、文件、云端都存一遍
+function saveLeave() { saveRun(); saveMeta(true); backupWrite('leave'); cloudUpload(true); }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && S && !S.paused && !S.modal && !S.over) togglePause();
-  if (document.hidden) { saveRun(); saveMeta(true); backupWrite(); cloudUpload(); Music.pause(); }
+  if (document.hidden) { saveLeave(); Music.pause(); }
   else backToFront(); // 切回前台：iOS 上旧的 AudioContext 可能已经没声音了；广告关了却没回调的，几秒后放开按钮
 });
 // 真的去过后台（切出去、锁屏）才重建音频；没先收到「切到后台」的 onShow 不重建，只是确认一下声音在走（以前每次 onShow 都重建，音乐要从头解码，会断好几秒）
@@ -18467,12 +18985,19 @@ function backToFront() {
   const ct = a.currentTime;
   setTimeout(() => { if (a === actx && (a.state !== 'running' || a.currentTime <= ct)) rebuildAudio(); }, 500);
 }
-try {
+// TapTap 容器里切后台、切回前台可能只发这两个。onHide 只存进度、不暂停：TapTap 弹它自己的界面时也会发
+let tapHooked = false;
+function hookTap() {
   const tap = tapApi();
-  if (tap && tap.onHide) tap.onHide(() => { dbg('onHide'); hiddenAt = hiddenAt || performance.now(); adHid = true; });
-  if (tap && tap.onShow) tap.onShow(() => { dbg('onShow'); if (!tap.onHide) hiddenAt = hiddenAt || 1; backToFront(); }); // 没有 onHide 的老容器：照旧每次都重建
-} catch (e) { /* TapTap 容器里切回前台可能只发这个 */ }
-addEventListener('pagehide', () => { saveRun(); saveMeta(true); backupWrite(); cloudUpload(); });
+  if (!tap || tapHooked) return;
+  tapHooked = true;
+  try {
+    if (tap.onHide) tap.onHide(() => { dbg('onHide'); hiddenAt = hiddenAt || performance.now(); adHid = true; saveLeave(); });
+    if (tap.onShow) tap.onShow(() => { dbg('onShow'); if (!tap.onHide) hiddenAt = hiddenAt || 1; backToFront(); }); // 没有 onHide 的老容器：照旧每次都重建
+  } catch (e) { /* ignore */ }
+}
+hookTap();
+addEventListener('pagehide', saveLeave);
 
 // ============ 绘制 ============
 function hash(x, y) {
@@ -18904,6 +19429,7 @@ function drawTelegraphs() {
     else if (h.page) FX.page(ctx, h.x, h.y - (1 - prog) * 220, 10, Math.sin(S.t * 6 + h.x) * 0.4, Math.min(1, prog * 2), Math.cos(S.t * 9 + h.y)); // 书页从天上飘下
     else if (h.water) { ctx.strokeStyle = `rgba(200,255,250,${0.5 + 0.4 * prog})`; ctx.lineWidth = 1.5; for (let k = 0; k < 3; k++) { const r = h.r * ((prog * 1.5 + k / 3) % 1); ctx.beginPath(); ctx.ellipse(h.x, h.y, r, r * 0.6, 0, 0, TAU); ctx.stroke(); } } // 水纹一圈圈荡开
     else if (h.kite) FX.kite(ctx, h.x, h.y - 30 - (1 - prog) * 260, 16, Math.sin(S.t * 3 + h.x) * 0.3, '200,150,255', Math.min(1, prog * 2)); // 纸鸢从天上俯冲下来
+    else if (h.ink) drawInkBlob(h.x, h.y - 12 - (1 - prog) * 240, 7 + 7 * prog); // 曹植的墨团：一滴浓墨从天上落下来
     else if (h.wisp) { FX.wisp(ctx, h.x, h.y + 6, h.r * 0.22 * (0.4 + 0.6 * prog), S.t + h.x, 0.9, h.rgb); if (h.eye) { ctx.strokeStyle = `rgba(160,255,220,${0.5 + 0.4 * prog})`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(h.x, h.y - h.r * 0.55, h.r * 0.42, h.r * 0.18, 0, 0, TAU); ctx.stroke(); ctx.fillStyle = 'rgba(160,255,220,.8)'; ctx.beginPath(); ctx.arc(h.x, h.y - h.r * 0.55, h.r * 0.1, 0, TAU); ctx.fill(); } } // 鬼火慢慢长大；料敌先机的落点上睁开一只眼
     else if (h.chainDrop) FX.chain(ctx, h.x, h.y - 700, h.x, h.y - 20 - (1 - prog) * 480, { w: 8, hook: true, a: Math.min(1, prog * 2) }); // 铁链从天上垂下来
     ctx.globalAlpha = 1;
@@ -18985,6 +19511,7 @@ function drawTelegraphs() {
   for (const s of S.strikes) { // 玩家的落石 / 火船：落点淡圈 + 从天而降的影子
     const k = 1 - Math.max(0, s.t) / s.max;
     if (s.kind === 'bolt') continue;
+    if (s.kind === 'ink') { drawInkChar(s, k); continue; } // 七步诗：落下的墨字
     const bellK = s.kind === 'bell' || s.kind === 'bellEcho', rgb = s.kind === 'fire' ? '255,140,60' : bellK ? '255,210,120' : '230,200,120';
     ctx.strokeStyle = `rgba(${rgb},${0.25 + 0.35 * k})`; ctx.lineWidth = 1.5; ctx.setLineDash([5, 5]);
     ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
@@ -19293,7 +19820,7 @@ function drawEnemies() {
     }
     // 骑上赤兔：换成骑马的小人（有美术图用 lubu_mounted，否则用代码画的骑马版本）
     const riding = e.mounted || (g.rideCharge && (e.state === 'charge' || e.state === 'tele_charge'));
-    const spr = riding ? unitSprite(e.gid + '_mounted', g.look, h * 1.2, e.flash > 0, g.mount || '#b5372a') : unitSprite(e.gid, g.look, h, e.flash > 0, '');
+    const spr = riding ? unitSprite(e.gid + '_mounted', g.look, h * (g.mountH || 1.2), e.flash > 0, g.mount || '#b5372a') : unitSprite(e.gid, g.look, h, e.flash > 0, '');
     if (g.dragonTrail) drawDragonTrail(e.trail, '235,245,255', 1, 'fx:dragon_white', 34); // 赵云：白龙随行
     let fx = faceToward(e, dashing ? e.x + Math.cos(U.ang) * 10 : e.state === 'charge' ? e.x + Math.cos(e.ang) * 10 : p.x);
     if (e.whirl) fx = Math.sin(S.t * 28) > 0 ? 1 : -1; // 狂刃：原地急转
@@ -20070,7 +20597,7 @@ function watchFps(raw) {
   fps.slowT = fps.ema > 1 / 40 ? fps.slowT + raw : 0;
   if (fps.slowT > 4) {
     autoLite = true; fxLabel(); fxRes();
-    try { localStorage.setItem('buyi-fx-auto', '1'); } catch (e) { /* ignore */ }
+    try { Store.setItem('buyi-fx-auto', '1'); } catch (e) { /* ignore */ }
     toast('', '', '画面有点卡，已自动精简特效', '暂停菜单里可以改回「完整」');
   }
 }
