@@ -88,6 +88,16 @@ button:focus-visible, .card:focus-visible { outline: 2px solid var(--gold); outl
 /* 图标铺满按钮、放大一点，把方框四边的金边藏到圆外 */
 #btn-smj .ico { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; transform: scale(1.14); }
 #btn-smj span { position: absolute; left: 0; right: 0; bottom: 3px; z-index: 1; font-family: var(--body); font-size: 11px; color: #f0d8c0; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
+/* 出身大招按钮：跟在神魔技左边（位置在 updateHud 里算），淡银边、墨色底；还没画大招图标时铺出身头像 */
+#btn-ult { position: absolute; width: 52px; height: 52px; border-radius: 50%; pointer-events: auto; border: 2px solid rgba(220,228,240,.85); color: #f3f6fb; font-family: var(--display);
+  font-size: 22px; line-height: 1; padding: 0; --cd: 0; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  overflow: hidden; background: rgba(36,40,52,.7); box-shadow: 0 0 8px rgba(200,215,240,.3); }
+#btn-ult::after { content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; background: conic-gradient(rgba(10,10,16,.74) calc(var(--cd) * 360deg), transparent 0); }
+#btn-ult.ready { box-shadow: 0 0 0 2px rgba(255,236,190,.55), 0 0 12px rgba(230,236,250,.7); }
+#btn-ult .ico { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; transform: scale(1.14); }
+#btn-ult #ult-ic { position: absolute; inset: 0; overflow: hidden; border-radius: 50%; }
+#btn-ult span { position: absolute; left: 0; right: 0; bottom: 3px; z-index: 1; font-family: var(--body); font-size: 11px; color: #e8eef8; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
+#ult.calm .ult-flash { display: none; } /* 出身大招的切入：不闪那一下（用户：帅但不光污染） */
 
 #bossbar { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
   width: min(560px, calc(100% - 32px)); display: flex; align-items: center; gap: 12px; }
@@ -218,6 +228,15 @@ img.ico.sb { object-fit: contain; background: radial-gradient(circle, #3a2a10, #
 .shop-col { background: rgba(235,224,197,.06); border: 1px solid rgba(235,224,197,.18); border-radius: 3px; padding: 10px; display: grid; gap: 8px; align-content: start; min-width: 0; }
 .shop-col h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 26px; color: var(--paper); display: flex; align-items: baseline; gap: 8px; }
 .shop-col h3 small { font-family: var(--body); font-size: 12px; color: var(--gold); letter-spacing: .1em; }
+/* 出身大招：军需页每个出身顶上一小块，解锁了换成金边 */
+.ult-note { padding: 6px 8px; border: 1px dashed rgba(220,228,240,.3); border-radius: 3px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.ult-note b { display: block; font-weight: 700; color: #e8eef8; letter-spacing: .05em; }
+.ult-note span { display: block; color: var(--text); }
+.ult-note.on { border-style: solid; border-color: rgba(232,180,64,.55); }
+.ult-note.on span { color: var(--gold); }
+.ult-note small { display: block; margin-top: 2px; font-size: 11px; opacity: .8; }
+.ult-note .ult-ic { float: left; width: 36px; height: 36px; margin: 1px 7px 2px 0; border-radius: 6px; }
+.ult-note:not(.on) .ult-ic { filter: grayscale(.85) brightness(.75); }
 .gear { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; background: var(--paper); color: var(--paper-ink); border-radius: 2px; padding: 8px; }
 .gear .seal { grid-row: span 2; width: 44px; height: 44px; font-size: 22px; }
 .gear .gn { font-weight: 900; font-size: 15px; display: flex; flex-direction: column; min-width: 0; line-height: 1.25; white-space: nowrap; }
@@ -323,6 +342,12 @@ img.ico.sb { object-fit: contain; background: radial-gradient(circle, #3a2a10, #
 #bosshp.twin::after { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; background: var(--gold); }
 /* 魔吕布、魔貂蝉的组合大招：和普通大招同一个位置，横幅更宽、渐隐更靠右，两人同框都看得到 */
 #ult.combo .ult-band { width: min(820px, 94vw); -webkit-mask-image: linear-gradient(90deg, #000 86%, transparent); mask-image: linear-gradient(90deg, #000 86%, transparent); }
+/* 出身大招（11-25 加大）：横幅更高更宽、招式名更大；1.1 秒就收，让开后面的收招演出（侠客的巨剑落在屏幕中间） */
+#ult.big .ult-band { width: min(800px, 90vw); height: clamp(130px, 27vh, 236px); }
+#ult.big .ult-text { top: calc(42% + clamp(72px, 14.5vh, 126px)); }
+#ult.big #ult-name { font-size: clamp(44px, 8.4vw, 92px); letter-spacing: .18em; }
+#ult.big #ult-gen { font-size: 15px; }
+#ult.big.show, #ult.big.show .ult-band, #ult.big.show .ult-art, #ult.big.show .ult-text { animation-duration: 1.1s; }
 
 #banner { position: absolute; left: 0; right: 0; top: 34%; text-align: center; pointer-events: none; opacity: 0; }
 /* 武将大招演出：从左侧切进来的发光横幅 + 眼部特写 + 速度线 + 招式名；游戏不暂停，只压暗左边一小块，战场照样看得清 */
@@ -548,6 +573,9 @@ img.art-face { position: absolute; display: block; max-width: none; height: auto
   .ult-band { width: 88vw; height: clamp(88px, 14vh, 120px); top: 27%; } /* 竖屏：放到上方，让开屏幕中间的人物 */
   .ult-text { top: calc(27% + clamp(48px, 7.5vh, 66px)); }
   #ult-gen { font-size: 12px; letter-spacing: .25em; }
+  #ult.big .ult-band { width: 96vw; height: clamp(110px, 19vh, 160px); top: 26%; }
+  #ult.big .ult-text { top: calc(26% + clamp(60px, 10vh, 86px)); }
+  #ult.big #ult-name { font-size: clamp(36px, 11.5vw, 58px); }
   .overlay h2 { font-size: clamp(28px, 8vw, 40px); }
   #title .lede { font-size: 14px; }
   .stats { font-size: 14px; gap: 6px 16px; }
@@ -603,6 +631,7 @@ img.art-face { position: absolute; display: block; max-width: none; height: auto
     <div id="vline" aria-live="polite"><b id="vl-name"></b><span id="vl-text"></span></div>
     <button id="btn-blink" aria-label="闪现（空格）；长按可拖动" title="闪现：空格 / Shift；长按可拖动位置"><b>闪</b><span id="blink-cd"></span></button>
     <button id="btn-smj" hidden aria-label="神魔技（E）" title="神魔技：E"><b id="smj-ic"></b><span id="smj-cd"></span></button>
+    <button id="btn-ult" hidden aria-label="大招（Q）" title="大招：Q"><b id="ult-ic"></b><span id="ult-cd"></span></button>
     <div id="tip">攻击全自动 · 专心走位</div>
   </div>
 

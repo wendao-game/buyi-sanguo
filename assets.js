@@ -80,6 +80,7 @@ window.Assets = (() => {
     for (const id in D.buildings) load('building:' + id, `${ASSET_BASE}buildings/${id}${IMG}`);
     load('prop:caltrop', `${ASSET_BASE}props/caltrop${IMG}`);
     load('prop:gostone', `${ASSET_BASE}props/gostone${IMG}`); // 神郭嘉「天地为枰」的白子（斜俯视、透明底；没有图时代码画白色渐变圆片）
+    load('prop:dafu', `${ASSET_BASE}props/dafu${IMG}`); // 曹植「相煎何急」的大釜（没有图时代码画一口铜釜）
     // 骑马的小人：吕布骑赤兔
     load('sprite:lubu_mounted', `${ASSET_BASE}sprites/lubu_mounted${IMG}`);
     load('sprite:machao_mounted', `${ASSET_BASE}sprites/machao_mounted${IMG}`); // 马超骑白马
@@ -87,6 +88,9 @@ window.Assets = (() => {
     load('sprite:shenzhaoyun_mounted', `${ASSET_BASE}sprites/shenzhaoyun_mounted${IMG}`); // 神赵云骑照夜玉狮子
     load('sprite:liubei_mounted', `${ASSET_BASE}sprites/liubei_mounted${IMG}`); // 刘备骑的卢（的卢飞渡时用）
     load('sprite:zhangliao_mounted', `${ASSET_BASE}sprites/zhangliao_mounted${IMG}`); // 张辽骑黑鬃马（冲锋、八百虎贲、辽来辽来、逍遥津）
+    load('sprite:shenmachao_mounted', `${ASSET_BASE}sprites/shenmachao_mounted${IMG}`); // 神马超骑白马（一直骑着；没有图时用代码画的马驮着神马超的小人）
+    load('sprite:caozhi_mounted', `${ASSET_BASE}sprites/caozhi_mounted${IMG}`); // 曹植驾马车（醉闯司马门）
+    load('sprite:xiliangqi_flag', `${ASSET_BASE}sprites/xiliangqi_flag${IMG}`); // 西凉英灵旗手（第五十批；万骑冲阵里缺口两边举大旗的那几骑；sprites/xiliangqi.png 跟着敌人清单自动加载）
     load('sprite:tiger', `${ASSET_BASE}sprites/tiger${IMG}`); // 猛虎（孙权的合肥射虎、射虎技能、紫髯古锭刀的冰虎；没有图时代码画）
     load('sprite:elephant', `${ASSET_BASE}sprites/elephant${IMG}`); // 战象（孟获的象兵冲阵、驯象技能；没有图时代码画，见 game.js 的 drawElephant）
     load('sprite:zhangzhao', `${ASSET_BASE}sprites/zhangzhao${IMG}`); // 张昭（孙权「制衡」的虚影；不是名将，不在上面的清单里）
@@ -115,6 +119,11 @@ window.Assets = (() => {
     }
     for (const c of (D.twin && D.twin.combos) || []) load('cutin:combo_' + c.id, `${ASSET_BASE}cutins/combo_${c.id}${IMG}`, true); // 魔吕布、魔貂蝉的组合大招特写
     for (const G of (D.fusion && D.fusion.groups) || []) load('cutin:combo_' + G.id, `${ASSET_BASE}cutins/combo_${G.id}${IMG}`, true); // 神兵融合的特写（五虎、吕布貂蝉、卧龙凤雏）
+    for (const id in (D.ult && D.ult.list) || {}) { // 出身大招：按钮图标 icons/ult_<出身>.png、切入特写 cutins/ult_<出身>.png（还没下完时按钮用出身头像、切入用出身立绘）
+      load('icon:ult_' + id, `${ASSET_BASE}icons/ult_${id}${IMG}`); // 图标小，跟第一批一起下（军需页、开局的按钮就要用）
+      load('cutin:ult_' + id, `${ASSET_BASE}cutins/ult_${id}${IMG}`, true);
+    }
+    for (const k of ['sword', 'hoe', 'bow', 'brush', 'qin']) load('fx:ult_' + k, `${ASSET_BASE}fx/ult_${k}${IMG}`, true); // 出身大招里的巨物（第四十八批，透明底、剪掉透明边）：侠客巨剑、农夫巨锄、猎户巨弓、书生巨笔、才女古琴；没有图时代码画
     for (const o in (D.meta && D.meta.gear) || {}) for (const g of D.meta.gear[o]) for (let lv = 1; lv <= 9; lv++) load(`icon:${g.id}_${lv}`, `${ASSET_BASE}icons/${g.id}_${lv}${IMG}`, true); // 军需图标
     // 进无尽时二选一的图标：icons/mode_endless.png（无尽征途）、icons/mode_shura.png（修罗无尽）；没画时卡片上显示「征」「修」
     for (const id of ['mode_endless', 'mode_shura']) load('icon:' + id, `${ASSET_BASE}icons/${id}${IMG}`, true);

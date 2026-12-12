@@ -70,7 +70,7 @@ window.GAME_DATA = {
     {
       id: 'farmer', name: '农夫', icon: '农', weapon: 'hoe', focus: 'body', focusName: '炼体',
       desc: '种了半辈子地，身子骨硬朗。',
-      perks: ['生命上限 150，护甲 +2，每秒回复 0.8，伤害 +12%', '蛮力：每 10 点生命上限，锄头和近战兵器伤害 +1%', '炼体：更容易刷到生命、护甲、回复'],
+      perks: ['生命上限 150，护甲 +2，每秒回复 0.8，伤害 +12%', '天生蛮力（自带，不用刷）：每 10 点生命上限，锄头和近战兵器伤害 +1%', '炼体：更容易刷到生命、护甲、回复'],
       // manli：蛮力，每 10 点生命上限近战伤害 +manli（11-01 重做：玩家说农夫「纯沙包，第一个 boss 都打不动」，堆的血全变成攻）
       stats: { maxHp: 150, regen: 0.8, armor: 2, dmg: 0.12, manli: 0.01 },
       look: { skin: '#c48a58', skinShade: '#9c6a40', robe: '#8c7b5a', trim: '#5e5040', armor: false, beard: 'stubble', beardColor: '#2a2018', eyes: 'normal', brows: 'sharp', head: 'straw', weapon: 'hoe', aura: '#6b7a4a', artFace: [0.50, 0.31, 0.36], extras: ['patches', 'towel'] },
@@ -594,6 +594,19 @@ window.GAME_DATA = {
         { dmg: 44, cd: 1.35, count: 3, radius: 66, delay: 0.4, echo: 0.35, echoK: 0.65, note: '多甩一个铃' },
         { dmg: 53, cd: 1.3, count: 3, radius: 72, delay: 0.4, echo: 0.35, echoK: 0.7, note: '伤害 +9，铃声更响' },
         { dmg: 64, cd: 1.15, count: 4, radius: 78, delay: 0.4, echo: 0.3, echoK: 0.8, note: '锦帆贼来了：四铃齐响' },
+      ],
+    },
+    // 七步诗（曹植，2026-12-11）：边走边写：每走 step 远落一个墨字（半径 radius，很快炸开 dmg），每第七步炸一大圈（半径 ×big、伤害 ×bigK）；
+    //   站着不动也会写，慢一半；两个字最快隔 0.12 秒。冷却缩减让步子更密（step × cdMul）
+    qibushi: {
+      name: '七步诗', icon: '诗', type: 'poemStep', general: '曹植', tags: ['spell'],
+      desc: '曹植七步成诗。边走边写：每走几步落下一个墨字炸开，走得越快写得越快；第七步诗成，震开一大圈。站着不动也写，慢一半。',
+      levels: [
+        { dmg: 38, step: 72, radius: 64, big: 2.2, bigK: 2.5 },
+        { dmg: 46, step: 70, radius: 68, big: 2.2, bigK: 2.5, note: '伤害 +8，墨字更大' },
+        { dmg: 54, step: 62, radius: 70, big: 2.3, bigK: 2.6, note: '伤害 +8，字落得更密' },
+        { dmg: 66, step: 60, radius: 76, big: 2.4, bigK: 2.8, note: '伤害 +12，墨字更大' },
+        { dmg: 84, step: 54, radius: 82, big: 2.6, bigK: 3, note: '七步成诗：字更密，第七步震得更远' },
       ],
     },
     // 白衣袖剑（吕蒙）：丈八蛇矛的走法，刺得短，每次连刺两下（隔 twin 秒），第二下暴击率 +critAdd
@@ -1142,6 +1155,18 @@ window.GAME_DATA = {
         { cd: 10, radius: 290, dmg: 135, stun: 2, vuln: 4, note: '诏令一出，莫敢不从' },
       ],
     },
+    // 回马枪（神马超）：定时朝最近的敌人刺一枪（长 len、宽 w），紧接着回身朝反方向再刺一枪；闪现落地时立刻朝来的方向回刺一枪（扫掉身后追来的）
+    huimaqiang: {
+      name: '回马枪', icon: '回', type: 'backThrust', general: '神马超',
+      desc: '定时朝最近的敌人刺出一枪，紧接着回身朝身后再刺一枪；闪现落地时立刻朝来的方向回刺一枪，扫掉身后追来的敌人。',
+      levels: [
+        { cd: 6, len: 380, w: 70, dmg: 60 },
+        { cd: 5.6, len: 410, w: 74, dmg: 74, note: '伤害 +14，刺得更远' },
+        { cd: 5.2, len: 440, w: 78, dmg: 88, note: '冷却更短' },
+        { cd: 4.8, len: 480, w: 84, dmg: 106, note: '伤害 +18，刺得更远' },
+        { cd: 4.4, len: 540, w: 92, dmg: 130, note: '回马一枪，西凉第一' },
+      ],
+    },
     shehu: {
       name: '射虎', icon: '虎', type: 'tigerAlly', general: '孙权',
       desc: '孙权亲射猛虎的胆气：定时唤来猛虎替你作战，扑咬身边的敌人，到时散去（不占随从名额）。',
@@ -1189,6 +1214,19 @@ window.GAME_DATA = {
         { cd: 9, dur: 5.5, radius: 172, tick: 0.45, dmg: 32, heal: 0.012, note: '池子留得更久' },
         { cd: 8.5, dur: 5.5, radius: 185, tick: 0.45, dmg: 40, heal: 0.013, note: '伤害 +8，池子更大' },
         { cd: 7.5, dur: 6, radius: 200, tick: 0.4, dmg: 50, heal: 0.015, note: '符到病除：冷却更短' },
+      ],
+    },
+    // 煮豆燃萁（曹植，2026-12-11）：每 cd 秒在敌人最密处点一把火：radius 以内的敌人烧 dur 秒（每半秒 dmg）；
+    //   烧着的敌人死了，火传给 passR 以内 pass 个同一种的敌人（步卒传步卒、骑兵传骑兵），接着烧满 dur 秒
+    zhudou: {
+      name: '煮豆燃萁', icon: '萁', type: 'beanFire', general: '曹植',
+      desc: '“本是同根生，相煎何太急”：定时点着敌人最密处；烧着的敌人倒下时，火会传给身边同一种的敌人，一个接一个烧下去。',
+      levels: [
+        { cd: 7, radius: 115, dmg: 16, dur: 4, pass: 2, passR: 220 },
+        { cd: 6.5, radius: 125, dmg: 20, dur: 4, pass: 2, passR: 220, note: '伤害 +4，范围扩大' },
+        { cd: 6, radius: 135, dmg: 24, dur: 4.5, pass: 3, passR: 240, note: '火多传一个' },
+        { cd: 5.5, radius: 145, dmg: 31, dur: 4.5, pass: 3, passR: 240, note: '伤害 +7，范围扩大' },
+        { cd: 5, radius: 160, dmg: 40, dur: 5, pass: 4, passR: 260, note: '相煎何急：火多传一个，烧得更久' },
       ],
     },
     // 止啼：每 cd 秒（你闪现落地时立刻）大喝一声「辽来！」：身边 radius 以内的敌人受 dmg，小兵吓得掉头逃开 fear 秒；名将、精英减速 slow 两秒
@@ -1373,7 +1411,7 @@ window.GAME_DATA = {
     // 丰收：杀小兵有 drop × 等级 的几率多掉一个肉包；肉包回复 +meatMul × 等级（满 3 级：6%、+50%）
     fengshou: { origin: 'farmer', tags: ['body'], name: '丰收', icon: '丰', max: 3, desc: '杀敌有 2% 几率多掉一个肉包，肉包回复 +17%（满 3 级：6%、+50%）', effects: { meatMul: 0.17 }, drop: 0.02 },
     // 老牛：你每升 5 级，生命上限 +hp × 等级；蛮力每 10 点生命多 +manli × 等级（满 5 级：每 5 级 +40 生命，蛮力 1.2%）
-    laoniu: { origin: 'farmer', tags: ['body'], name: '老牛', icon: '牛', max: 5, desc: '你每升 5 级生命上限 +8；蛮力每 10 点生命多 +0.04%（满 5 级：每 5 级 +40，蛮力 1.2%）', effects: {}, hp: 8, manli: 0.0004 },
+    laoniu: { origin: 'farmer', tags: ['body'], name: '老牛', icon: '牛', max: 5, desc: '你每升 5 级生命上限 +8；天生的蛮力每 10 点生命多 +0.04%（满 5 级：每 5 级 +40，蛮力 1.2%）', effects: {}, hp: 8, manli: 0.0004 },
     // 猎户 · 弓箭（对猎弓、连弩生效）
     lianzhu: { origin: 'hunter', tags: ['bow'], name: '连珠箭', icon: '珠', max: 3, desc: '弓弩每轮接着朝同一个目标多连射 1 支箭', effects: { arrowCount: 1 } },
     chuanyang: { origin: 'hunter', tags: ['bow'], name: '百步穿杨', icon: '杨', max: 5, desc: '弓弩伤害 +15%，穿透 +1', effects: { arrowDmg: 0.15, arrowPierce: 1 } },
@@ -1435,6 +1473,10 @@ window.GAME_DATA = {
     zhenbeiyin: { name: '镇北将军印', icon: '镇', max: 1, unique: true, general: '魏延', desc: '“偏将十万之众至，请为大王吞之”：生命上限 +50，对精英和名将的伤害 +15%', effects: { maxHp: 50 }, elite: 0.15 },
     // 观沧海（神曹操）：站着不动 stand.after 秒后伤害 +stand.dmg，一走动就没了（和千里走单骑正好相反）
     guancanghai: { name: '观沧海', icon: '海', max: 1, unique: true, general: '神曹操', desc: '“东临碣石，以观沧海”：生命上限 +40；站定 1 秒后伤害 +25%，一走动就没了', effects: { maxHp: 40 }, stand: { after: 1, dmg: 0.25 } },
+    // 马不停蹄（神马超）：一直走动 move.after 秒后伤害 +move.dmg、移动速度 +move.speed，一停下就没了（和观沧海正好相反；和千里走单骑可以叠）
+    mabuting: { name: '马不停蹄', icon: '蹄', max: 1, unique: true, general: '神马超', desc: '西凉铁骑，昼夜兼程：生命上限 +40；一直走动 2 秒后伤害 +20%、移动速度 +10%，一停下就没了', effects: { maxHp: 40 }, move: { after: 2, dmg: 0.2, speed: 0.1 } },
+    // 雪恨（神马超）：挨打后 hurt.dur 秒内伤害 +hurt.dmg（再挨打重新计时，不叠层）
+    xuehen: { name: '雪恨', icon: '恨', max: 1, unique: true, general: '神马超', desc: '“父仇不共戴天”：生命上限 +60；挨打后 3 秒内伤害 +15%（再挨打重新计时）', effects: { maxHp: 60 }, hurt: { dur: 3, dmg: 0.15 } },
     jianxiong: { name: '奸雄', icon: '雄', max: 1, unique: true, general: '曹操', desc: '“宁教我负天下人”：本局每斩一员名将，伤害 +5%（最多 +50%）', effects: {}, perKill: 0.05, cap: 0.5 },
     bowen: { name: '博闻强识', icon: '博', max: 5, unique: true, general: '蔡文姬', desc: '凭记忆默写出父亲四百余篇藏书：经验获取 +5%/级（每次击败蔡文姬都能再升一级，最多 5 级）', effects: {}, xp: 0.05 },
     jiangdong: { name: '江东基业', icon: '吴', max: 1, unique: true, general: '孙权', desc: '“坐断东南战未休”：金币 +15%，对据点伤害 +30%', effects: { goldMul: 0.15, bldDmg: 0.3 } },
@@ -1464,6 +1506,8 @@ window.GAME_DATA = {
       effects: { speedMul: 0.06 }, bells: { n: 4, gap: 34, r: 30, stun: 0.8, dmg: 30, life: 8 } }, // 铃铛 n 个、间隔 gap、碰到的半径 r；伤害按你的等级涨（同神兵）
     shibie: { name: '士别三日', icon: '蒙', max: 1, unique: true, general: '吕蒙', desc: '士别三日，即更刮目相待：这一局每过 3 分钟，伤害永久 +4%（最多 +32%）',
       effects: {}, grow: { every: 180, per: 0.04, max: 0.32 } }, // 从拿到时算起
+    // 才高八斗（曹植，2026-12-11）：伤害 +8%；每升 caigao.every 次级，选的那张卡连升两级（见 game.js 的 applyChoice）
+    caigao: { name: '才高八斗', icon: '斗', max: 1, unique: true, general: '曹植', desc: '“天下才共一石，子建独得八斗”：伤害 +8%；每升八次级，第八次选的卡连升两级', effects: { dmgMul: 0.08 }, caigao: { every: 8 } },
     qiaoduo: { name: '巧夺天工', icon: '巧', max: 1, unique: true, general: '黄月英', desc: '机巧之极：兵器伤害 +10%；身上每有一把升满的兵器，再 +2%（最多再 +20%）', effects: {}, craft: { base: 0.1, per: 0.02, max: 0.2 } },
     // 胆大如卵（姜维，2026-11-14）：一下挨的伤害超过生命上限 big.at，超出的部分只吃 big.keep（原定「身边敌人越多越痛」，和魔董卓的暴政魔印重了，改成这个）
     danda: { name: '胆大如卵', icon: '胆', max: 1, unique: true, general: '姜维', desc: '剖腹见胆，胆大如卵：生命上限 +50，伤害 +8%；一下挨的伤害超过生命上限 15% 时，超出的部分减半', effects: { maxHp: 50, dmgMul: 0.08 }, big: { at: 0.15, keep: 0.5 } },
@@ -1574,6 +1618,13 @@ window.GAME_DATA = {
     hubao: { name: '虎豹骑', icon: '豹', up: true, base: 'cavalry', hp: 24, speed: 130, dmg: 12, xp: 3, r: 19, color: '#7a4a1a', kbResist: 0.6, h: 64, mount: '#2a2420', flag: '#b06a1a',
       dash: { range: 320, every: 4.5, tele: 0.55, mul: 3.2, dur: 0.45 }, // 隔 every 秒（距离 range 内）朝你冲一段：先停 tele 秒、地上一道红线，再按 mul 倍速度冲 dur 秒
       look: { skin: '#d0a070', robe: '#7a4a1a', trim: '#e0b040', armor: true, armorColor: '#5a3a1a', beard: 'none', eyes: 'normal', brows: 'sharp', head: 'helmet', headColor: '#4a3418', plume: '#e0b040', weapon: 'spear' } },
+    // 西凉铁骑（2026-11-27）：只跟着神马超出现的亲卫（见 xiliang.escort）。冰蓝的英灵骑兵（spirit：半透明、身后一层冰蓝光），背一面蓝色「马」字旗；
+    //   不算名军（不弹「名军压境」）。还没有自己的图（第五十批 sprites/xiliangqi.png）时用普通铁骑的图染成冰蓝（base）；有图时不染、不画代码旗；第五十批的图 11-27 已导入，h 60 → 70（显得高大）；旗手图（xiliangqi_flag）比铁骑图高 flagK 倍（多出来的是旗），画的时候跟着放大，人马才一样大
+    //   （同一天先改成实体红袍骑兵，用户又说「换成蓝色英灵吧还是，让 GPT 画成有压迫感的那种」）
+    // 11-27 加厚（血 40 → 160、几乎推不动），并且像虎豹骑一样隔一阵自己朝你冲一段（dash；跟着神马超时由 maEscMove 管）
+    xiliangqi: { name: '西凉铁骑', icon: '马', base: 'cavalry', hp: 160, speed: 140, dmg: 9, xp: 4, r: 19, color: '#b8242a', kbResist: 0.9, h: 70, mount: '#ece8e0', flag: '#2f5fae', spirit: '120,175,255', flagK: 1.13,
+      dash: { range: 440, every: 8, tele: 0.6, mul: 3.0, dur: 0.5 },
+      look: { skin: '#d8a878', robe: '#c8242a', trim: '#d8dce4', armor: true, armorColor: '#9aa4b4', beard: 'none', eyes: 'normal', brows: 'sharp', head: 'helmet', headColor: '#c8ccd4', plume: '#c8242a', weapon: 'spear' } },
 
     // —— 黄巾军（第一章）：衣衫褴褛的农民军，头裹黄巾 ——
     yt_foot: { name: '黄巾兵', icon: '巾', hp: 9, speed: 66, dmg: 7, xp: 1, r: 13, color: '#9a7a3a', h: 40,
@@ -1739,6 +1790,12 @@ window.GAME_DATA = {
       wake: ['铜雀台 · 魏武', '高台上铜雀振翼，鼓角齐鸣……'], reward: { type: 'shen', gid: 'shencaocao', msg: '台门大开……魏武帝曹孟德亲临！' },
       rocks: { every: 1.5, count: 4, r: 72, delay: 0.9, spread: 170, dmg: 40, rgb: '200,170,255' }, spawn: { type: 'shield', every: 4, max: 6 },
       desc: '铜雀台 · 挟天子以令诸侯……' },
+    // 潼关（2026-11-26）：玩家 200 级时升起（211 年马超在潼关大破曹军、曹操割须弃袍的地方；离别的神魔关隘太近会换方向）；走近了关前铁骑一列列冲出来（spears 同枪魂冢，先亮线）
+    // 攻破后神马超现身（见 game.js 的「潼关：神马超」），被击败 again 秒后再起，每多一轮血量 +roundHp、伤害 +roundDmg
+    tongguan: { name: '潼关', icon: '潼', seal: '关门紧闭', hp: 16500, r: 66, xp: 115, special: true, noSeal: true, aggroR: 620, unlockLv: 200, again: 480, roundHp: 0.5, roundDmg: 0.25,
+      wake: ['潼关 · 锦马超', '关前铁骑冲阵，杀声震天……'], reward: { type: 'shen', gid: 'shenmachao', msg: '关门大开……神威天将军马孟起杀出！' },
+      spears: { every: 1.6, count: 3, spread: 0.55, len: 780, w: 56, tele: 0.8, dmg: 42, rgb: '190,215,255' }, spawn: { type: 'cavalry', every: 4, max: 6 },
+      desc: '潼关 · 关前杀声震天，一员白袍银甲的猛将立马关上……' },
     // 锦囊：神郭嘉的「遗计」（大招）和「遗计定辽东」（第一次打空血）放出来的，打碎它（不算杀敌、不掉东西）
     jinnang: { name: '锦囊', icon: '囊', hp: 300, r: 20, xp: 0, special: true, bag: true, desc: '遗计锦囊 · 打碎它' },
     shujuan: { name: '兵书', icon: '书', hp: 300, r: 20, xp: 0, special: true, tome: true, desc: '吕蒙的兵书 · 打碎它' }, // 士别三日：走到跟前才打得动
@@ -2564,6 +2621,31 @@ window.GAME_DATA = {
       banner: '许都 · 王佐之才 荀文若', line: '“主公以天子之名讨不臣——文若在此，为主公运筹。”', rage: '“驱虎吞狼，二虎竞食——你逃不出这一局。”',
       look: { skin: '#f0d6b6', skinShade: '#ccac8a', robe: '#4a3a66', trim: '#c9b8e8', armor: false, beard: 'goatee', beardColor: '#1a1410', eyes: 'calm', brows: 'thin', head: 'scholar', headColor: '#2a2236', weapon: 'scrolls', aura: '#c8b0ff', artFace: [0.535, 0.22, 0.3] },
     },
+    // 曹植（2026-12-11 加入第五章，荀彧之后、曹操之前）：绣虎。离你远远的，扔一扇墨字、落几团墨。
+    //   七步成诗：地上一个接一个亮起七个脚印，踩中就过、漏了就炸一团火，七步全中他愣住、更好打；醉闯司马门：醉驾马车沿一条蛇形的道冲三趟；
+    //   相煎何急（血过半）：一口大釜，对面多出一个你的影子（和你正好相反），火同时往你和影子脚下烧
+    //   （大招里的尺寸叫 pace、footR、boomR、lineL、laneW、amp、waveL、cageR、fireR，不叫 R / r / w / len / radius / delay：名将强化会把那几个放大）
+    caozhi: {
+      name: '曹植', title: '绣虎 · 曹子建', icon: '植', hp: 10500, speed: 102, dmg: 23, r: 30, color: '#3a4a7a',
+      attacks: ['volley', 'meteor', 'volley', 'volley', 'meteor'], interval: 2.3, kite: 310,
+      mountH: 1.75, // 驾马车的图有车有伞盖，画大一点，人才和站着时差不多大
+      volley: { count: 7, spread: 0.9, speed: 380, dmg: 13, glyph: true, wrgb: '170,180,240' }, // 一扇墨字
+      meteor: { count: 4, radius: 66, delay: 1.0, dmg: 18, rgb: '120,125,200', ink: true },    // 墨团
+      rewards: ['qibushi', 'zhudou', 'caigao'],
+      ultRgb: '150,165,240', ultEvery: 10,
+      ults: [
+        // 七步成诗：从你脚边起连着 steps 个脚印，前后隔 pace，一个亮 light 秒（踩中立刻亮下一个，下一个淡淡地先露出来）；
+        //   没踩到的那一步 fuse 秒后炸开（半径 boomR、dmg 倍、留一小片火），你脚下也落一团（chaseR、先亮 chaseT 秒）。全踩中：他晕 stun 秒、vulnT 秒内多受 vuln 伤害
+        { id: 'qibu', name: '七步成诗', type: 'sevenSteps', steps: 7, pace: 130, footR: 44, light: 1.25, fuse: 0.55, boomR: 105, fireT: 2, chaseR: 85, chaseT: 0.8, dmg: 1.0, stun: 3, vuln: 0.3, vulnT: 6 },
+        // 醉闯司马门：他驾车从画面外沿一条蛇形的道冲过你（道宽 laneW、全长 lineL、左右摆 amp、一个弯长 waveL，每秒 speed），一共 passes 趟，暴怒多一趟；先亮 tele 秒。撞上被撞开
+        { id: 'sima', name: '醉闯司马门', type: 'drunkGate', passes: 3, tele: 1.25, gap: 0.35, lineL: 1500, laneW: 120, amp: 150, waveL: 560, speed: 1150, dmg: 1.3 },
+        // 相煎何急（血过半）：一口大釜落在你身边 potD 处，四周一圈火墙（半径 cageR）走不出去；釜的对面出现你的影子。每 gap 秒一轮火（先亮 tele 秒、半径 fireR）：
+        //   一团照你脚下，再有 n 团随机；影子被烧到你也受伤（影子那边的火照到你这边画成虚线圈）。一共 dur 秒
+        { id: 'xiangjian', name: '相煎何急', type: 'twinBurn', hpBelow: 0.5, potD: 120, cageR: 270, dur: 8.5, tele: 1.05, gap: 1.3, n: 3, fireR: 58, dmg: 0.9 },
+      ],
+      banner: '绣虎 · 才高八斗 曹子建', line: '“我这一支笔，胜过天下才子——就凭你，也配入我的诗？”', rage: '“酒来！今日不醉，这诗如何成得了！”',
+      look: { skin: '#f0d8bc', skinShade: '#cfae8c', robe: '#33457a', trim: '#e6d6a0', armor: false, beard: 'none', eyes: 'calm', brows: 'thin', head: 'scholar', headColor: '#1e2a4a', weapon: 'scrolls', aura: '#a8b4f0', artFace: [0.575, 0.255, 0.32] },
+    },
     // —— 庞统：凤雏，第五章刘备之后、孙权之前登场（随刘备入蜀的军师，214 年殁于落凤坡）。浓眉黑面、短髯，相貌不扬；
     //   赭色鹤氅配赤金，火属性。平时离你远远地扇出一排火羽、落几团火，隔一阵召一队弓手。大招见 game.js 的「庞统」 ——
     pangtong: {
@@ -2762,6 +2844,42 @@ window.GAME_DATA = {
       banner: '铜雀台 · 魏武帝 神曹操', line: '“设使天下无有孤，不知当几人称帝、几人称王！”', rage: '“宁教我负天下人，休教天下人负我！”',
       look: { skin: '#e8c9a0', skinShade: '#c4a47c', robe: '#2a1c44', trim: '#e0b850', armor: true, armorColor: '#3a2a5a', beard: 'long', beardColor: '#1a1410', eyes: 'phoenix', brows: 'sharp', head: 'helmet', headColor: '#e0b850', plume: '#6a4ab0', weapon: 'sword', aura: '#b090f0' },
     },
+    // —— 神马超（2026-11-26）：200 级地图上的「潼关」放出（神将，最后一位）。银甲狮盔、猩红披风、虎头湛金枪，骑白马；雷光冰蓝里带一点血红（父仇血恨），和神赵云的白龙青蓝分开。
+    //   一直骑马冲杀、召西凉铁骑。规则见下面的 xiliang（马不停蹄、割须弃袍的战袍替身、第一次打空血「败走西凉」）和 game.js 的「潼关：神马超」 ——
+    shenmachao: {
+      name: '神马超', el: 'thunder', title: '神威天将军 · 锦马超', icon: '锦', hp: 70000, speed: 150, dmg: 36, r: 44, color: '#c8d0dc', xiliang: true, camp: 'shen',
+      // 平时：率军冲锋（charge3，亲卫铁骑跟着一起冲）、回马枪（huima：先拨马往回跑一段，再回身朝你刺出一枪，长 len、宽 w，伤害 dmg 倍）、号角（rally：亲卫少了就补满）
+      // 11-27 用户：「总感觉技能没有马超的压迫感」——追得快（离你 farBoost.d 以外速度 ×farBoost.k）、冲得远（每趟冲 chargeDur 秒、每秒 chargeSpeed）、
+      //   一次连冲 chargeN 趟（暴怒多一趟），预警 ×chargeTeleK；小人放大（r 36 → 44）。同一天试玩 18 秒就被打死（试玩角色只有 290 血也有关），
+      //   调回一点：连冲 5 → 4、预警 0.7 → 0.85、出招间隔 1.4 → 1.7，亲卫撞人 14 → 9、自己冲锋 5 → 8 秒一次
+      attacks: ['charge3', 'huima', 'charge3', 'rally'], interval: 1.7, chargeSpeed: 1100, chargeDur: 0.7, chargeN: 4, chargeTeleK: 0.85, farBoost: { d: 420, k: 1.6 },
+      huima: { back: 0.5, backSpeed: 320, tele: 0.75, reach: 520, lineW: 72, dmg: 1.5 },
+      homing: 2.2, rideCharge: true, mount: '#f2f4f6',
+      rewards: ['mabuting', 'huimaqiang', 'xuehen'],
+      ultRgb: '170,205,255', ultEvery: 10,
+      ults: [
+        // （尺寸叫 dashW、wheelR0、torchR、thrustLen、laneLen、slamR 这些，不叫 R / r / w / len：名将强化会把那几个放大）
+        // 割须弃袍（登场第一招，之后反复用）：认准你冲 count 趟（暴怒多一趟），每趟先亮 tele 秒（前 track 比例跟着你转），每秒冲 dashSpeed、冲过你 over 远；
+        //   这一招里你每闪现一次，起点留一件战袍替身（留 robeLife 秒）：下一趟他冲替身，扑空后愣 daze 秒（受伤 +xiliang.daze）；两趟之间歇 gap 秒
+        { id: 'gexu', name: '割须弃袍', type: 'robeChase', opener: true, count: 5, tele: 0.6, track: 0.6, dashSpeed: 1250, over: 260, dashW: 90, robeLife: 4, daze: 1.6, gap: 0.25, dmg: 1.3, pct: 0.1 },
+        // 万骑冲阵（11-27 用户：「没有带着军队冲锋的感觉」，换掉原来的旋风铁骑；id 还叫 xuanfeng，配音、图鉴按 id 找）：
+        //   画面一边涌出 ranks 排西凉铁骑（暴怒多一排），每排横着盖满整个屏幕（隔 spacing 一骑），每排留一个宽 gapW 的缺口，前后排的缺口错开；
+        //   从你 startD 远处起、隔 rankGap 一排，每秒 armySpeed 冲过去；他在第一排领冲。每排只撞你一下；钻缺口或闪现穿过去
+        { id: 'xuanfeng', name: '万骑冲阵', type: 'armyCharge', ranks: 3, spacing: 66, gapW: 160, startD: 860, rankGap: 240, armySpeed: 680, riderW: 60, dmg: 1.1, pct: 0.09 },
+        // 挑灯夜战（血量七成以下，葭萌关夜战张飞）：画面暗下来，你周围 torchR 远插一圈 torches 支火把；他隐进黑暗（打不到），从暗处突刺 thrusts 次（暴怒多一次）：
+        //   每次先在火光里亮出枪影 tele 秒（一条线，长 thrustLen、宽 thrustW，穿过你），刺完停在火光里露身 expose 秒（这时打得到，受伤 +xiliang.expose）
+        { id: 'tiaodeng', name: '挑灯夜战', type: 'torchNight', hpBelow: 0.7, torches: 8, torchR: 330, sight: 170, thrusts: 5, tele: 0.75, thrustLen: 900, thrustW: 80, expose: 1.1, dmg: 1.4, pct: 0.12 },
+        // 雪恨 · 七冲（血量四成半以下）：画面四周泛血红；六小队西凉铁骑（每队 squad 骑排成楔形，隔 squadGap）和他自己从七个方向轮流朝你冲（各先亮 tele 秒，隔 gap 秒一骑，从你 ringR 远处起，长 laneLen、宽 laneW）；
+        //   最后他跃上半空，带雷光一枪砸在你脚下（半径 slamR，先亮 slamTele 秒，伤害 slam 倍）
+        { id: 'qichong', name: '雪恨 · 七冲', type: 'sevenCharge', hpBelow: 0.45, ringR: 520, gap: 0.55, tele: 0.85, laneLen: 1100, laneW: 96, squad: 4, squadGap: 64, slamR: 190, slamTele: 1.0, dmg: 1.2, slam: 1.8, pct: 0.14 },
+        // 锦马破军（血量八成五以下，11-27 用户要「再设计一个适合马超的帅的大招」）：他跃上半空，化作一尊巨大的白马天将法相（高 giantH × 屏幕高，冰蓝半透明），
+        //   先沿一条宽 bandW 的道横冲过整个屏幕（先亮 tele 秒），到头拨马回身、再朝你冲一趟（先亮 backTele 秒，回马），最后人立而起，雷光一枪砸在你脚下（半径 slamR，先亮 slamTele 秒）；
+        //   每趟只撞你一下（dmg 倍），砸地 slam 倍。他这时打不到，亲卫照常打
+        { id: 'pojun', name: '锦马破军', type: 'giantCharge', hpBelow: 0.85, giantH: 0.55, bandW: 300, tele: 1.1, backTele: 0.9, giantSpeed: 1700, slamR: 230, slamTele: 1.0, dmg: 1.4, slam: 1.8, pct: 0.12 },
+      ],
+      banner: '潼关 · 神威天将军 神马超', line: '“西凉锦马超在此——曹贼，纳命来！”', rage: '“父仇不共戴天，今日血洗潼关！”',
+      look: { skin: '#f0d0ac', skinShade: '#cfa67e', robe: '#e8eaee', trim: '#b8242a', armor: true, armorColor: '#d0d6e0', beard: 'none', eyes: 'phoenix', brows: 'sharp', head: 'helmet', headColor: '#e2c25a', plume: '#c8242a', weapon: 'spear', aura: '#8ab0f0', artFace: [0.49, 0.23, 0.28] },
+    },
     // —— 神郭嘉：145 级正北的白狼山放出（神将，入魔线第四个目标）。病容清瘦、眼神锐利，墨青长衫外罩幽蓝鹤氅，羽扇周围飘着鬼火。
     //   平时离你远远地飞鬼火、落雷，隔一阵召弓手；天妒英才（data.js 的 guojia.tiandu）：自己一直掉血、血越少出招越快。
     //   第一次打空血「遗计定辽东」见 guojia.dingliao；奖励是自己的三件（星罗棋子、算无遗策、十胜十败）。规则见 game.js 的「白狼山：神郭嘉」 ——
@@ -2812,6 +2930,14 @@ window.GAME_DATA = {
   //     和锦囊一样有护体：走近才打得动、一秒最多掉一半，见 guojia.guard），每走到一个他回 per 的血；
   //     time 秒后（或曹兵都没了）带着回到的血复生，最少 min、最多 max（入魔「禁疗」打折）
   weiwu: { jianxiong: { per: 0.1, dr: 0.04, dmg: 0.04, max: 8 }, dao: { cd: 6, tele: 0.7, reach: 150, dmg: 1.2 }, gefa: { n: 12, ringR: 520, speed: 66, hp: 0.02, time: 8, per: 0.05, min: 0.15, max: 0.6 } },
+  // 神马超（2026-11-26）：
+  //   马不停蹄：冲锋（平时的冲锋和冲锋类大招）时受到的伤害 ×(1 - ride)；每冲完一趟勒马 rein 秒，这时受伤 +reinVuln
+  //   割须弃袍扑空后愣住：受伤 +daze；挑灯夜战刺完露身：受伤 +expose
+  //   败走西凉（flee）：第一次打空血不死，骑马绕着你逃 time 秒（离你 rideR、每秒转 rideSpin 弧度），身后每 trailGap 秒留一团雷火（半径 trailR、留 trailLife 秒，踩上每 0.45 秒挨 trail 倍）；
+  //     逃的时候照样打得到（不吃马不停蹄的减伤）：打掉他最大血量的比例 × k，从复生血量里扣掉——复生血量 = max - k × 打掉的比例，夹在 min～max 之间（入魔「禁疗」再打折）
+  //   亲卫铁骑（escort，11-27 加）：他身后一直跟着 n 骑西凉铁骑（type），排成雁形阵（每排往后 back、往两边 side）；他冲锋时整队跟着一起冲；
+  //     亲卫打光了、隔 rallyCd 秒他吹号角再召一队（平时招式里的 rally 也会补满）
+  xiliang: { escort: { n: 8, type: 'xiliangqi', back: 64, side: 58, rallyCd: 14 }, ride: 0.5, rein: 0.8, reinVuln: 0.3, daze: 0.5, expose: 0.4, flee: { time: 8, rideR: 380, rideSpin: 1.9, trailGap: 0.12, trailR: 36, trailLife: 2.4, trail: 0.4, k: 3, min: 0.15, max: 0.6 } },
   // 魏延的规则 · 脑后反骨：他有朝向，平时每秒最多转 turn 弧度对着你（冲锋时朝冲的方向，收招、「谁敢杀我」时不转）；
   //   你站在他背后（背向两侧各 half 弧度以内）打，伤害 +back
   weiyan: { fangu: { back: 0.5, half: 1.1, turn: 1.4 } },
@@ -2916,12 +3042,14 @@ window.GAME_DATA = {
     zhangliao: { death: '文远……无愧于主公……', ult: { hubei: '八百足矣——随我冲阵！', liaolai: '辽来——辽来——！', xiaoyao: '逍遥津上，看谁敢挡！' } },
     luxun: { death: '书生……终究……只会放火……', ult: { lianying: '连营七百里——烧！', shunfeng: '东南风起，火借风势！', yiyi: '以逸待劳，静候你来。' } },
     shencaocao: { death: '孤……纵横一世……终负了天下人……', ult: { zhaoling: '奉天子以令不臣——接诏！', hubao: '虎豹骑，天下骁锐——踏过去！', canghai: '东临碣石，以观沧海！', weicai: '唯才是举——诸将听令！', gefa: '军法在此，孤亦不免——割发代首！' } },
+    shenmachao: { death: '西凉……回不去了……父亲，孩儿来陪您了……', ult: { gexu: '曹贼休走——割须弃袍，也逃不过我这一枪！', xuanfeng: '西凉铁骑，随我卷平潼关！', tiaodeng: '点起灯来——今夜与你战个痛快！', qichong: '血仇不报，誓不为人——七骑齐冲！', pojun: '神威天将，白马临阵——给我破！', flee: '今日暂且退去……来日再取你首级！' } },
     yuanshao: { death: '悔不听田丰之言……', ult: { xiandeng: '先登死士，弩箭齐发！', gaolu: '筑土山，立高橹——射！', wuchao: '乌巢屯粮在此，看你如何破我！' } },
     xunyu: { death: '空食盒……文若……明白了……', ult: { quhu: '驱虎吞狼——去吧。', erhu: '二虎竞食，必有一伤。', juzhong: '居中持重，以待天时。' } },
     weiyan: { death: '背后……是谁……', ult: { ziwu: '子午谷——直取长安！', tideng: '什么七星灯——给我灭！', shuigan: '谁敢杀我！谁敢杀我！' } },
     xuchu: { death: '主公……末将……护不住了……', ult: { tuoniu: '九头牛也拽得动——何况是你！', weishui: '主公莫慌——有许褚在！', luoyi: '裸衣上阵——来斗！' } },
     sunce: { death: '仲谋……江东……交给你了……', ult: { shenting: '子义，再来斗一场！', hengsao: '横扫江东，谁敢挡我！', yuji: '于吉妖道——滚出我的镜子！' } },
     ganning: { death: '一百骑……都回来了……兴霸……却回不去了……', ult: { baiqi: '百骑劫营——插好白翎，跟我冲！', wenling: '听见铃声了？那就是你的丧钟！', louchuan: '锦帆楼船，横江而来！' } },
+    caozhi: { death: '煮豆……燃豆萁……豆在釜中……泣……', ult: { qibu: '七步之内，诗成——你败！', sima: '御道又如何？驾——给我闯司马门！', xiangjian: '本是同根生，相煎何太急！' } },
     lvmeng: { death: '白衣渡江……终究……还是……', ult: { baiyi: '白衣渡江——脱下商衣，亮出刀来！', gongxin: '攻心为上——你的兵器，听我的了！', shibie: '士别三日，即更刮目相待！' } },
     huangyueying: { death: '夫君……北伐的粮道……月英守不住了……', ult: { muniu: '木牛流马——给我开过去！', muyuan: '木鸢起，火油落！', jiguan: '机关城，合！' } },
     jiangwei: { death: '吾计不成……乃天命也……', ult: { jiufa: '九伐中原——丞相，看着！', tielong: '铁笼山中，插翅难飞！', jiange: '剑阁一夫当关——你过不去！' } },
@@ -3006,12 +3134,14 @@ window.GAME_DATA = {
       mozhangjiao: { note: '80 级时在正东的广宗魔坛里；信众护体：身边的黄巾兵越多，他受到的伤害越少（最多少四成）；回血有上限。', ults: { fuzhao: '你脚下展开一张巨大的黄符，符上的笔画按笔顺一笔笔亮起，雷电沿着亮起的笔画劈下，笔画之间是空的。', fushui: '泼下几碗符水化成疫池，踩进去掉血、回血减半；小兵走过疫池会染疫，跑得更快，死后留下一小片疫池。', futi: '附到你身边几个小兵身上，变成发光的黄天力士追着你跑，碰到你或时间一到就自爆；提前打死不会炸，还会掉一碗符水。', cangtian: '血过半后天色变成死黄，「苍天已死 黄天当立 岁在甲子 天下大吉」十六个大字分四轮砸下，落地的字在地上带电一阵；之后小兵走得更快。' } },
       luxun: { note: '第六章「南征北伐」的第一位名将。', ults: { lianying: '一串营寨沿预警线摆开，火从一头起，一座接一座烧过去，营寨和中间的路都变成火地；暴怒时两串交叉。', shunfeng: '起风后，一排排火从上风处往下风烧过来，每排都留一个口子，口子一排只挪一点。', yiyi: '血过半后退到远处坐下，身边燃起一圈火，一边回血一边朝你射火箭；冲进火圈贴到他身边就能打断他。' } },
       shencaocao: { note: '175 级时在东南方的铜雀台里。奸雄：血每掉一成，他受到的伤害就少 4%、打人更痛，最多叠八层。下诏令时天子在侧，他受到的伤害减半。说曹操曹操到：你每次闪现落地，他会瞬移过来横扫一刀。第一次打空血「割发代首」不会死，曹兵从四面赶来护驾，每走到他身边一个就回一截血——要在半路砍掉。', ults: { zhaoling: '天上落下传国玉玺，连下三道诏令：近前（待在他身边的圈里）、退避（待在圈外）、止步（不许动）、疾行（不许停）。照做没事，抗旨不停掉血。', hubao: '六骑虎豹骑从你背后的两翼包抄冲过来，先亮红线。', canghai: '血量七成以下：四周变成夜海，海潮往里涨，能站的岸越来越小，海里走不快、不停掉血；一轮红日、一轮明月轮流朝你砸下来。', weicai: '血量四成半以下：张辽、夏侯惇、典韦、郭嘉、司马懿的将魂围着你依次出招——直线突骑、一箭、落石、落雷、扇形的鹰视，一招接一招。' } },
+      shenmachao: { note: '200 级时在地图上的潼关里，最后一位神将。他追得很快，一次连冲四趟（暴怒五趟）、每趟横穿大半个屏幕，冲的时候还会拐弯咬住你。身后一直跟着一队西凉铁骑亲卫（很硬，还会自己朝你冲），排成雁形阵，他一冲锋整队跟着一起冲；亲卫打光了，过一阵他会吹号角再召一队。马不停蹄：他冲锋时受到的伤害减半；每冲完一串要勒马停一下，这时受伤 +30%，抓这个空当打。平时还会拨马往回跑一段，再回身朝你刺一枪（回马枪）。第一次打空血「败走西凉」不会倒，骑马绕着你逃 8 秒、身后拖一道雷火（别踩）；逃的时候照样打得到，打得越多，他复生时血越少（15%～60%）。', ults: { gexu: '认准你一趟接一趟地冲，每一趟都带着亲卫铁骑，先亮冲锋线。这一招里你每闪现一次，原地会留下一件战袍替身，下一趟他冲向替身，扑空后愣一下（这时受伤 +50%）。', xuanfeng: '万骑冲阵：画面一边涌出三排西凉铁骑，每排横着盖满屏幕、留一个缺口（缺口两边的骑兵扛着大旗），前后排的缺口错开，他在第一排领冲。钻缺口，或者闪现穿过去。', tiaodeng: '血量七成以下：画面暗下来，四周插一圈火把。他隐进黑暗打不到，一次次从暗处突刺，枪影先在火光里亮出来；刺完在火光里露一下身，这时打得到、受伤 +40%。', qichong: '血量四成半以下：画面四周泛血红，六小队西凉铁骑和他自己从七个方向轮流朝你冲，最后他跃上半空，带雷光一枪砸在你脚下（先亮红圈）。', pojun: '血量八成五以下：他跃上半空，化作一尊巨大的白马天将法相，先沿一条宽道横冲过整个屏幕，到头拨马回身再朝你冲一趟，最后人立而起，雷光一枪砸在你脚下——三下都先亮预警。' } },
       yuanshao: { note: '第三章「群雄逐鹿」里河北铁骑之后、关羽之前登场。优柔寡断：每次放大招前先犹豫一下（头顶冒「……」），这时打掉他一截血，他就举棋不定、愣在原地，这一招也作废。', ults: { xiandeng: '在你和他之间列出一排先登弩手，连射三轮平行弩箭，每轮留一两道空当，先亮预警。', gaolu: '你四周升起四座高橹，一齐朝你放箭，一阵子后自己倒塌；高橹打得掉。', wuchao: '血过半后远处立起乌巢粮囤（画面边上有箭头）：粮囤在时他慢慢回血、身边不断来大戟士；打掉粮囤就乌巢火起，他晕住一阵、受到的伤害增加，大戟士溃散。不去打的话，粮囤过一阵自己撤走。' } },
       xunyu: { note: '第五章「三分天下」里张辽之后、曹操之前登场。留香：他走过的地方留下淡紫色香雾，雾里的敌人受到的伤害减少。', ults: { quhu: '放一头猛虎追你一阵；猛虎撞上别的敌人会停下撕咬，往敌群里跑能甩开它。', erhu: '你脚下放一块肉，左右两头猛虎一起扑向那块肉；两虎撞在一起会互咬，他也跟着掉血；还站在肉旁边就会被两只一起扑。暴怒时连放两轮。', juzhong: '血过半后退到前方坐镇，筑起一圈城墙，城门轮流开合；在城外打他伤害大减，从开着的城门进去才打得满。' } },
       xuchu: { note: '第三章「群雄逐鹿」抽签池里的名将（郭嘉之后）。虎痴：血厚、劈得狠，平时会召一队盾兵。', ults: { tuoniu: '甩绳索套住你拔河：往远离他的方向走，头顶的拉条就往你这边涨；拉赢了他摔个跟头、晕两秒，拉输了被他一把拽过去摔在地上。', weishui: '朝一侧举起马鞍，箭雨从那边一排排射过整个画面，只有他身后马鞍的影子里不挨箭；他还会时不时回身砍一刀，别贴得太近。', luoyi: '血过半后脱掉重甲：护盾没了、更好打，但跑得更快、出手更勤；接着连扑三次，扑中就把你举起来扔出去，落地处还会炸一圈。' } },
       sunce: { note: '第三章「群雄逐鹿」抽签池里的名将（夏侯惇之后）。小霸王：冲得快，平时会召一队弓手。', ults: { shenting: '太史慈的身影杀来，两人从两侧同时朝你冲锋，路线在你身上交叉成 X，一共三轮；往两条线中间的空当躲。', hengsao: '原地抡起长枪，两道枪影像风车一样绕着他转、越转越快；贴到他脚下或跑出枪影外才躲得开。', yuji: '血过半后于吉的鬼魂立起三面铜镜，孙策连冲五次扑你；站到铜镜后面，引他冲过来撞上镜子，他就在镜中看见于吉，晕住好一阵、还更好打。' } },
       ganning: { note: '第四章「赤壁之战」的抽签名将（七位里抽四位）。锦帆游侠：冲过来连砍、隔一阵甩铜铃，铃落地一响就炸。', ults: { baiqi: '四下一暗，一队插着白鹅翎的骑兵在黑暗里兜着弧线扫过你；每一轮先在起点响铃、亮出整条弧线，看准弧线躲开，黑暗里只看得见白翎。', wenling: '在你身上挂一串铜铃，几秒内你每走一段铃就响一声，箭照你那一刻跑的方向往前落；站住或者拐弯就躲得开。', louchuan: '血过半后两艘楼船从你两边平行开过，撞上会被撞开；船一边开一边朝两侧放一排排箭，箭和箭之间有空当。' } },
       lvmeng: { note: '第五章「三分天下」里刘备之后、孙权之前登场（白衣渡江袭取荆州）。近身砍，退开时回身放箭。', ults: { baiyi: '身边冒出一群白衣商人慢慢走过来，碰到也不伤人；走到你身边或过几秒就扯掉白衣亮刀，脚下亮一圈后一齐砍下。商人血很薄，可以趁早打掉，也可以拉开距离。', gongxin: '你脚下亮一个圈，时间到还在圈里就被攻心：随机一件兵器几秒不出手。跑出圈就没事，一共两次。', shibie: '血过半后身边浮起三本兵书，要走到跟前才打得动；限时全打碎他就晕住、多受伤害，打不碎他「刮目相看」，伤害、速度都提高，大招放得更勤，直到倒下。' } },
+      caozhi: { note: '第五章「三分天下」里荀彧之后、曹操之前登场。远远地甩出一扇墨字、落下几团墨。', ults: { qibu: '地上一个接一个亮起七个脚印，趁亮着踩上去；漏掉的那一步会炸开一团火。七步全踩中，他当场愣住三秒，还更好打。', sima: '喝醉了驾马车闯宫门：沿着一条弯弯曲曲的道冲过来，一共三趟，先亮路线，躲进弯里就没事。', xiangjian: '血过半后，一口大釜落在你身边，四周围起火墙，釜对面多出一个你的影子，你往左它往右。火会同时往你和影子脚下烧，影子被烧到你也受伤；虚线圈就是影子那边的火照到你这边的位置，躲开实线和虚线就行。' } },
       huangyueying: { note: '第六章「南征北伐」里魏延之后、姜维之前登场。机巧：远远放连弩、扔火油罐，平时会召几个走得慢、血很厚的机关木人。', ults: { muniu: '一头木牛、一匹流马从两边开过来，只走横竖直线、只拐直角；每次拐弯前停一下，地上亮出下一段的路线。木牛慢、撞得远，流马快、拐得多。', muyuan: '三轮木鸢沿平行的直线飞过，一路按顺序往下扔火油罐，落地炸开、留一小片火；赶在木鸢飞到之前离开那条线。', jiguan: '血过半后缩进两圈反向转动的齿轮墙里，在里面打不到她；钻过齿轮墙的缺口进到内圈，打碎她身边的机关枢纽，她就晕住、多受伤害；打不碎她会回血。' } },
       jiangwei: { note: '第六章「南征北伐」里魏延之后、孟获之前登场。幼麟：冲得快、枪长，平时会召一队弩手。', ults: { jiufa: '朝你连冲八次，每次先在地上亮一道枪线，一次比一次快；第九下站定，朝你刺出一道贯穿全屏的大枪芒。', tielong: '你脚下落一圈铁笼，走不出去，笼外弩箭往里射；笼上有一根锈红的栏杆，打断它就开个口子，八秒后笼子自己散。', jiange: '血过半后退到一道横贯画面的关墙后面，墙头一排排放箭；只有关门能过去，门里的拒马枪阵会定时刺出。在墙这边打他伤害大减，十秒后关墙倒塌。' } },
       weiyan: { note: '第六章「南征北伐」里陆逊之后登场。脑后反骨：站在他背后打，伤害 +50%——他冲过头、放完招收招时会背对你。', ults: { ziwu: '以你为中心铺开一条山谷，两边石壁走不出去；他从谷口一路冲到谷尾，整条谷道都挨打，躲进石壁上的凹洞才安全。每趟凹洞换位置。', tideng: '你身边按北斗摆出七盏灯，他从勺口到勺柄一盏盏踢翻，每盏炸开一片火油并留火，最后一盏最大。', shuigan: '血过半后横刀立定连喊三声，每声朝正面震出一道气浪；这时从正面打他不掉血，绕到背后打够伤害，马岱会从背后给他一刀。' } },
@@ -3151,7 +3281,8 @@ window.GAME_DATA = {
         { t: 140, type: 'boss', id: 'zhangliao' }, // 215 年逍遥津：孙权倒下后张辽杀出（2026-11-06 加入，孙权、曹操各往后挪，名将之间隔 35～40 秒）
         { t: 160, type: 'ambush', enemy: 'foot', count: 50, text: '青州兵' },
         { t: 170, type: 'boss', id: 'xunyu' }, // 曹操的谋主（2026-11-12 加入，曹操往后挪）
-        { t: 205, type: 'boss', id: 'caocao', final: true },
+        { t: 205, type: 'boss', id: 'caozhi' }, // 曹操之子，七步成诗（2026-12-11 加入，曹操往后挪 35 秒）
+        { t: 240, type: 'boss', id: 'caocao', final: true },
       ],
     },
     // 第六章（2026-11-07 加）：先夷陵之战的陆逊，再南中的孟获（七擒七纵，祝融夫人随行）作章末名将；打完进无尽
@@ -3243,12 +3374,52 @@ window.GAME_DATA = {
     up: { max: 10, cost: [4, 6, 8, 10, 13, 16, 20, 24, 29, 35], sbCostK: 2, dmg: 0.15, sbDmg: 0.15, po: 0.2, poPct: 0.0025, poPctMax: 0.01 },
     // 名将升级界面的分页（11-14 用户：按魏蜀吴群雄归类）；带 camp 的神魔将单独一页；新名将记得加进来，没写的普通名将算群雄
     upsTabs: [
-      { id: 'wei', name: '魏', ids: ['dianwei', 'xiahoudun', 'zhenji', 'guojia', 'zhangliao', 'caocao', 'simayi', 'caiwenji', 'xunyu', 'xuchu'] },
+      { id: 'wei', name: '魏', ids: ['dianwei', 'xiahoudun', 'zhenji', 'guojia', 'zhangliao', 'caocao', 'simayi', 'caiwenji', 'xunyu', 'xuchu', 'caozhi'] },
       { id: 'shu', name: '蜀', ids: ['guanyu', 'zhangfei', 'zhaoyun', 'zhugeliang', 'huangzhong', 'pangtong', 'liubei', 'machao', 'weiyan', 'huangyueying', 'jiangwei'] },
       { id: 'wu', name: '吴', ids: ['sunshangxiang', 'zhouyu', 'sunquan', 'daqiao', 'xiaoqiao', 'luxun', 'sunce', 'ganning', 'lvmeng'] },
       { id: 'qun', name: '群雄', ids: ['chengyuanzhi', 'zhangbao', 'zhangjiao', 'huaxiong', 'lubu', 'diaochan', 'dongzhuo', 'yanliang', 'wenchou', 'yuanshao', 'huatuo', 'menghuo'] },
       { id: 'camp', name: '神魔', camp: true },
     ],
+  },
+
+  // 出身大招（2026-11-24 用户定：主动技能 1 分钟冷却、酷炫、打修罗有用、帅但不光污染；局外三件军需都 9 级才解锁；带名将最大生命伤害，军需每升 10 级再提升、有上限；小兵基本都清掉；不吃任何冷却缩减）
+  //   按钮在闪现、神魔技旁边，电脑按 Q。这个出身三件军需都到 needLv 级才解锁；开局 first 秒后能放，固定 cd 秒冷却。
+  //   伤害按「最近 30 秒平均每秒输出（修罗量输出的那个）× 秒数」算：大招打的不计入这个输出（免得修罗的敌人跟着变厚），也不再乘你的加成、不暴击；输出太低时至少按 dpsMin × 等级算。
+  //   清场：最后那一下，屏幕里的小兵全部斩掉；精英再掉最大生命的 elitePct；名将掉最大生命的 pct.base，
+  //   军需 9 级以后每件每多 stepLv 级再 +pct.per（最多 pct.maxSteps 档），神魔将 × pct.camp。
+  //   特效：立绘切入、全屏暗 dim、上下电影黑边 bars（屏幕高的比例）；亮靠对比和大轮廓，不整屏闪白；dur：画面暗多久
+  //   11-25 用户：「1 分钟的大招特效做酷炫一些 大一些」——先做侠客（残影、月牙剑气、米字剑阵、巨剑落地），之后另外四个也照这个加大：农夫巨锄连砸三下（first 第一下的时间、hoeL 锄长占屏幕高）、猎户巨弓射碎九日（bowW 弓宽占屏幕高、rain 箭雨根数）、书生巨笔跟着笔画走加风雨闪电（brushL 笔长）、才女古琴七弦（qinW 琴宽）；slowmo 收招那一下慢放几秒；巨物有第四十八批的图就用图
+  ult: {
+    cd: 60, first: 20, needLv: 9, stepLv: 10, dim: 0.42, bars: 0.085, dpsMin: 6,
+    pct: { base: 0.08, per: 0.01, maxSteps: 12, camp: 0.6 }, elitePct: 0.25,
+    list: {
+      // n 斩（同一名将最多 perBoss 斩），名将每斩 kBoss 秒输出、别的 kOther 秒；之后 lines 道剑痕横贯屏幕（其中 8 道是以你为中心的米字），
+      // 巨剑从天上落下插在你身前偏下 swordAt × 屏幕高处（剑长 swordH × 屏幕高，整把剑都在屏幕里，你站在剑身前面），一齐一亮再算 kLine 秒；
+      // 无敌 iframes 秒；落地那一下慢放 slowmo 秒（游戏时间 ×0.3）
+      xiake: { name: '千里不留行', icon: '剑', rgb: '215,232,255', dur: 2.35, line: '十步杀一人，千里不留行', swordH: 0.62, swordAt: 0.18, slowmo: 0.22,
+        desc: '化作一道剑光连斩十二剑（同一名将最多三剑），满屏剑痕一齐落下，屏幕里的小兵全部斩掉；1.7 秒无敌，收剑后落地必暴',
+        n: 12, perBoss: 3, kBoss: 2, kOther: 1, lines: 20, kLine: 1, iframes: 1.7 },
+      // 连砸 slams 下（隔 gap 秒），每下八道地缝裂到屏幕边（宽 w），名将每下 kBoss 秒、别的 kOther 秒；小兵晕 stun 秒、名将定 root 秒；砸地时受伤 −dr、推不动；
+      // 砸完回 heal 生命，buff 秒内护甲 ×armorMul、每秒回 regen
+      farmer: { name: '破土开荒', icon: '锄', rgb: '120,92,58', dur: 1.9, first: 0.35, hoeL: 0.5, slowmo: 0.18, line: '一锄下去，地也翻个身',
+        desc: '连砸三下，八道地缝裂到屏幕边，屏幕里的小兵全部震碎、名将定住；砸地时受伤 −80%、推不动，砸完回 30% 生命，8 秒内护甲翻倍、每秒回 3%',
+        slams: 3, gap: 0.45, w: 46, kBoss: 1.5, kOther: 1, stun: 1.5, root: 1, dr: 0.8, heal: 0.3, buff: 8, armorMul: 2, regen: 0.03 },
+      // 朝天射 n 箭，落在血最多的 n 个敌人身上（名将优先、同一名将最多 perBoss 箭），名将每箭 kBoss 秒、别的 kOther 秒；再一阵箭雨扫清小兵；
+      // 中箭的名将、精英 mark 秒内受伤 +vuln；之后 speedDur 秒移速 +speed；拉弓时无敌 iframes 秒
+      hunter: { name: '射日', icon: '弓', rgb: '255,222,160', dur: 1.7, bowW: 0.95, rain: 140, slowmo: 0.15, line: '九日在天，一箭一个',
+        desc: '朝天射出九箭，落在血最多的九个敌人身上（同一名将最多三箭），再一阵箭雨扫清屏幕里的小兵；中箭的名将、精英 10 秒内受伤 +25%，之后 5 秒移速 +20%',
+        n: 9, perBoss: 3, kBoss: 2.5, kOther: 2, vuln: 0.25, mark: 10, speed: 0.2, speedDur: 5, iframes: 0.8 }, // 11-24 实测：易伤先挂上会把后两箭和清场也放大，一发打掉名将近三成；改成箭落完、清场后才挂，kBoss 3 → 2.5
+      // 在地上写一个大字（chars 里随机一个），墨迹扫过的敌人挨 kBoss / kOther 秒、小兵粘住 stick 秒；写完清场、吸来屏幕里的掉落；
+      // 墨阵留 inkDur 秒：阵里的敌人减速 slow（名将、精英打六折）、受伤 +vuln；写字时受伤 −dr
+      scholar: { name: '笔落惊风雨', icon: '笔', rgb: '200,172,110', dur: 1.8, brushL: 0.5, slowmo: 0.18, line: '笔落惊风雨，诗成泣鬼神',
+        desc: '提笔在地上写一个大字（破、镇、诛），墨迹扫过的敌人被粘住，屏幕里的小兵全部清掉，吸来满屏掉落；墨阵留 8 秒，阵里的敌人减速 50%、受伤 +30%',
+        chars: ['破', '镇', '诛'], kBoss: 2.5, kOther: 1, stick: 2, inkDur: 8, slow: 0.5, vuln: 0.3, dr: 0.5 }, // kBoss 1.5 → 2.5（11-24 实测一发只打掉名将一成多，比侠客猎户低太多）
+      // 抚琴 rings 声（隔 gap 秒），每声一圈琴音扩到屏幕边，名将每声 kBoss 秒、别的 kOther 秒、减速；最后一声清场、名将定 root 秒；
+      // 抚琴时受伤 −dr；阵亡的随从全部归队，buff 秒内随从出手速度 +allyAtk、伤害 +allyDmg、受伤 −allyDr
+      cainv: { name: '广陵散', icon: '琴', rgb: '170,228,210', dur: 2.2, qinW: 0.62, slowmo: 0.18, line: '广陵散，于今绝矣',
+        desc: '抚琴三声，琴音一圈圈扩到屏幕边，第三声清掉屏幕里的小兵、定住名将；抚琴时受伤 −60%，阵亡的随从全部归队，10 秒内随从出手翻倍、伤害 +50%、受伤 −50%',
+        rings: 3, gap: 0.6, kBoss: 1, kOther: 0.6, slow: 0.5, root: 1.5, dr: 0.6, buff: 10, allyAtk: 1, allyDmg: 0.5, allyDr: 0.5 }, // kBoss 0.6 → 1（同上，一发才一成）
+    },
   },
 
   // 局外成长：金币跨局保存，在开局界面给三个出身各自购买、升级专属装备，开局就带着。
@@ -3375,6 +3546,10 @@ window.GAME_DATA = {
       // 天下归心：把身边 r 以内的小兵吸到你跟前并定住 stun 秒；名将、精英定住 root 秒（不吸过来）
       guixin: { name: '天下归心', icon: '归', gid: 'shencaocao', cur: 'shenhun', rgb: '255,224,130', desc: '周公吐哺，天下归心：把身边一大圈小兵吸到你跟前并定住；名将和精英也定住片刻。',
         levels: [{ cd: 40, r: 420, stun: 2, root: 1.2 }, { cd: 37, r: 450, stun: 2.2, root: 1.3 }, { cd: 34, r: 480, stun: 2.4, root: 1.4 }, { cd: 31, r: 520, stun: 2.7, root: 1.5 }, { cd: 28, r: 560, stun: 3, root: 1.6 }] },
+      // 锦马千骑（神马超）：arms 列西凉铁骑英灵以你为中心绕圈冲杀 dur 秒（每列从 r0 排到 r1、隔 82 一骑，每秒转 spin 弧度），撞到的敌人挨 dmg、被往两边撞开；名将、精英定住 root 秒。
+      //   和魔骑冲阵（一队直线冲过去）分开：这个是绕着你转的
+      jinma: { name: '锦马千骑', icon: '骑', gid: 'shenmachao', cur: 'shenhun', rgb: '190,215,255', desc: '三列西凉铁骑英灵以你为中心绕圈冲杀几秒，撞到的敌人受伤、被撞开；名将和精英被冲得定住片刻。',
+        levels: [{ cd: 40, arms: 3, r0: 90, r1: 420, dur: 3.5, spin: 2.4, dmg: 60, root: 1 }, { cd: 37, arms: 3, r0: 90, r1: 450, dur: 3.6, spin: 2.4, dmg: 66, root: 1.1 }, { cd: 34, arms: 3, r0: 90, r1: 480, dur: 3.8, spin: 2.5, dmg: 72, root: 1.2 }, { cd: 31, arms: 4, r0: 90, r1: 510, dur: 4, spin: 2.5, dmg: 78, root: 1.3 }, { cd: 28, arms: 4, r0: 90, r1: 540, dur: 4.2, spin: 2.6, dmg: 86, root: 1.5 }] },
     },
   },
 
@@ -3440,6 +3615,7 @@ window.GAME_DATA = {
       { id: 'wolong', name: '卧龙凤雏', sb: 'fuse_wolong', members: [['zhugeliang'], ['pangtong']] },
       { id: 'hebei', name: '河北双雄', sb: 'fuse_hebei', members: [['yanliang'], ['wenchou']] }, // 颜良、文丑（论坛 316316 提的）
       { id: 'huangtian', name: '黄天当立', sb: 'fuse_huangtian', members: [['zhangjiao'], ['zhangbao'], ['chengyuanzhi']] }, // 黄巾：张角、张宝、程远志（和成就「黄天当立」同一组）
+      { id: 'luoshen', name: '曹植 · 甄姬', sb: 'fuse_luoshen', members: [['caozhi'], ['zhenji']], late: true }, // 2026-12-11；late：不算进成就「合成过全部几种」（那条发布时只有前五种）
     ],
   },
   shenbing: {
@@ -3524,6 +3700,9 @@ window.GAME_DATA = {
     // 传国玉玺：打倒神曹操小概率掉（同普通名将的保底；再打一次就升级）。化作一方巨印砸进敌人最密处（同开山神斧的砸法），印下的小兵震晕
     shencaocao: { name: '传国玉玺', icon: '玺', iconFrom: 'fengzhao', rgb: '255,224,130', cd: 6, type: 'slam', dmg: 125, radius: 190, stun: 1.5,
       desc: '传国玉玺悬在身边：定时化作一方巨印砸进敌人最密处，印下的敌人受重伤，小兵被震晕。' },
+    // 神威银枪（神马超）：朝敌人最密处刺出一道雷光长枪（长 len、宽 w），back 秒后回身朝反方向再刺一枪（回马枪，伤害 backK 倍）；刺中的小兵麻痹 stun 秒
+    shenmachao: { name: '神威银枪', icon: '枪', iconFrom: 'huimaqiang', rgb: '190,215,255', cd: 5.5, type: 'huimaLance', dmg: 120, len: 620, w: 72, back: 0.2, backK: 0.8, stun: 0.8,
+      desc: '神威天将军的银枪：朝敌人最密处刺出一道雷光长枪，紧接着回身朝身后再刺一枪（回马枪）；刺中的小兵被雷光麻痹。' },
     // —— 融合神兵（见上面的 fusion；fusion 是哪一组）。伤害照样按 sbDmg 算，等级是并进来的几件相加 ——
     // 五虎齐出：五位上将的英魂从五个方向冲过敌人最密处（五条线交在那里，每条长 len、宽 w），沿途的敌人每条挨一下；各人各色，前后差 gap 秒
     fuse_wuhu: { name: '五虎神兵', icon: '虎', iconFrom: 'qinglong', rgb: '255,215,110', cd: 7, type: 'fiveTigers', dmg: 105, len: 900, w: 100, speed: 1500, gap: 0.1, fusion: 'wuhu',
@@ -3541,6 +3720,10 @@ window.GAME_DATA = {
     //   再召下 bolts 道天雷，劈向附近最强的敌人（每道半径 boltR，伤害 dmg × bolt）
     fuse_huangtian: { name: '黄天三宝', icon: '黄', iconFrom: 'jiujie', rgb: '255,220,100', cd: 6, type: 'yellowSky', dmg: 60, radius: 170, stun: 1.2, rocks: 8, rockR: 72, rock: 0.55, bolts: 9, boltR: 64, bolt: 0.65, fusion: 'huangtian',
       desc: '张角、张宝、程远志的神兵合而为一：开山神斧先劈进敌群震晕一片，一圈巨石随后砸下，再召下九道天雷劈向附近最强的敌人。' },
+    // 洛神赋：洛神绕着你飞 dur 秒（turns 圈、半径 orbitR、扫过的宽 sweepW），扫到的敌人挨一下、小兵冻住 freeze 秒、名将精英走不快（同一个敌人隔 hitCd 秒才再挨）；
+    //   飞完凌波一转，以你为中心炸开一圈冰（半径 bloomR、bloom 倍）
+    fuse_luoshen: { name: '洛神赋', icon: '洛', iconFrom: 'yudi', rgb: '170,220,255', cd: 6, type: 'luoGoddess', dmg: 190, orbitR: 210, sweepW: 130, dur: 3.6, turns: 2, freeze: 1.2, hitCd: 0.6, bloomR: 290, bloom: 1.2, fusion: 'luoshen',
+      desc: '曹植与甄姬的神兵合而为一：洛神绕着你翩然飞舞，扫过的敌人受伤、冻住；舞到最后凌波一转，冰花向四面绽开。' },
     // 焚天赤锁：打倒魔董卓小概率掉（同普通名将的保底；再打一次就升级）。锁住 range 以内最强的 count 个敌人拖到你跟前（pullTo），被锁中的灼烧 dur 秒（每秒 burn 倍伤害）
     modongzhuo: { name: '焚天赤锁', icon: '锁', iconFrom: 'molian', rgb: '255,90,50', cd: 5.5, type: 'fireChains', dmg: 90, count: 6, range: 480, pullTo: 110, burn: 0.2, dur: 3,
       desc: '赤红的天子锁链悬在身边：定时锁住附近最强的六个敌人，拖到你跟前狠狠一勒；锁链烧红，被锁中的敌人灼烧 3 秒。' },
@@ -3550,6 +3733,9 @@ window.GAME_DATA = {
     // 血瞳魔刃：打倒魔夏侯惇小概率掉（同普通名将的保底；再打一次就升级）。从敌人最密的方向偏开半圈起，一道血光（长 beamL、宽 beamW）绕着你扫过 sweep 弧度（用 dur 秒），每个敌人只挨一下；扫中的小兵僵住 stun 秒
     moxiahoudun: { name: '血瞳魔刃', icon: '瞳', iconFrom: 'xuetong', rgb: '235,50,50', cd: 5.5, type: 'bloodGaze', dmg: 100, beamL: 440, beamW: 70, sweep: 3.14, dur: 0.55, stun: 0.6,
       desc: '血瞳魔刃悬在身边：定时射出一道血光，绕着你扫过半圈，扫中的敌人全部受重伤，小兵僵住片刻。' },
+    // 绣虎笔（曹植，2026-12-11）：写一个斗大的「虎」，化成墨虎朝敌群扑出去（长 runL、宽 runW，每个敌人挨一下），扑到头炸开（半径 radius、boom 倍，震晕小兵 stun 秒）
+    caozhi: { name: '绣虎笔', icon: '笔', iconFrom: 'qibushi', rgb: '150,165,240', cd: 5.5, type: 'inkTiger', dmg: 125, runL: 560, runW: 110, speed: 900, radius: 150, boom: 0.8, stun: 0.8,
+      desc: '绣虎笔悬在身边：定时写下一个斗大的「虎」字，化成一头墨虎朝敌群扑出去，扑到头炸开一团浓墨，震晕小兵。' },
     // 九曲蛇骨笛（2026-11-19）：打倒魔甄姬小概率掉（同普通名将的保底）。一条蛇影绕住敌人最密的那一团（半径 coilR），coilT 秒后勒紧：圈里的都挨一下，小兵僵住 stun 秒
     ganning: { name: '锦帆楼船', icon: '船', iconFrom: 'jinfanling', rgb: '235,185,95', cd: 7, type: 'sbShip', dmg: 38, shotEvery: 0.18, shipLen: 220, run: 900, speed: 520,
       desc: '召一艘挂锦帆的楼船从你身边开过，一路朝两侧最近的敌人放箭。' },
