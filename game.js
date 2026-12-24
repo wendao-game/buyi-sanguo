@@ -844,6 +844,8 @@ function newState(originId) {
     hyOx: null, hyKites: null, hyFort: null, oxCarts: [], // 黄月英：木牛流马的两台机关、木鸢投火飞着的木鸢、机关城；木牛流马（技能）放出来的木牛
     mzCoil: null, mzPool: null, mzDive: null, mzBinds: [], lingbo: null, shedT: 0, // 魔甄姬：灵蛇缠身的蛇圈、洛水漩涡、大蛇潜渊的波纹；九曲蛇骨笛的蛇影；神魔技「凌波」；蛇蜕（宝物）下次能挡的时刻
     cageTraps: [], arrowBacks: [], sbSweeps: [], gnShips: [], gnTraps: [], sbShips: [], lmRobes: [], gnRaid: null, gnBells: null, lmMind: null, lmTome: null, glyN: 0, glyK: 0, glyUntil: 0, // 铁笼（技能）罩住的敌人、拔矢还射（技能）插着的箭、血瞳魔刃扫过的血光；刚烈魔印的层数
+    zyWind: null, zyGale: null, zyWall: null, zyWhirls: [], zyChains: [], zyWaves: [], zyFws: [], zyNoteHit: -1, zyTf: null, zyFeathers: [], // zyTf：朱雀天火（翼影、天火）；zyFeathers：投火后飞散的火羽
+    // 神周瑜：东风、狂风、火墙、火旋风、火船铁索；赤壁焚江剑的火浪、赤壁东风的火旋风；顾曲的音最后一次打中你的时间
     czSteps: null, czPot: null, czTigers: [], czLuo: [], caiN: 0, // 曹植：七步成诗的脚印、相煎何急的大釜；绣虎笔的墨虎、洛神赋的洛神；才高八斗数到第几次升级
     skyBlade: null, guanCracks: [], wenjiu: null, timeStop: 0, guanWaves: [], guanBlack: -9, flood: null, smjPhantom: null, // 神关羽：天刀、刀落处的地裂、温酒斩（时间静止到几时）、法相的威压圈、显圣那一黑、水淹七军；神魔技「武圣显灵」的法相
     ult: null, ultOn: ultOpen(origin.id), ultT: D.ult.first, ultReq: false, ultDimT: 0, ink: null, // 出身大招：正在放的那一招、这一局能不能放（三件军需都 9 级）、下次能放的时刻；书生的墨阵
@@ -972,6 +974,7 @@ function hitEnemy(e, base, opts) {
   if (S.tyrK) dmg *= 1 + S.tyrK;                       // 暴政魔印：身边敌人越多越痛
   if (S.mbtOn) dmg *= 1 + D.passives.mabuting.move.dmg; // 马不停蹄：一直走动着打
   if (S.t < (S.xhT || 0)) dmg *= 1 + D.passives.xuehen.hurt.dmg; // 雪恨：挨了打几秒内更痛
+  if (S.passives.xiongzi && p.hp >= p.maxHp * D.passives.xiongzi.high.at) dmg *= 1 + D.passives.xiongzi.high.dmg; // 雄姿英发：血多时更痛
   if (e.building && p.bldDmg) dmg *= 1 + p.bldDmg;    // 江东基业：打据点更狠
   }
   if (e.stance) { e.stance.hits++; dmg *= 0.5; }      // 夏侯惇「刚烈」：横刀格挡，伤害减半，每一下都记一层怒
@@ -988,6 +991,7 @@ function hitEnemy(e, base, opts) {
     else if (e.dazeT > S.t) dmg *= 1 + e.dazeV;
     else if (e.reinT > S.t) dmg *= 1 + XL.reinVuln;
   }
+  if (e.def.dongfeng) dmg *= zyMul(e); // 神周瑜：周郎顾 +50%、既生瑜冲杀 -30%、箭疮迸裂 +60%
   if (!RAW && S.passives.zhenbeiyin && (e.boss || e.ai)) dmg *= 1 + D.passives.zhenbeiyin.elite; // 镇北将军印：打精英、名将更狠
   if (!RAW && S.passives.xuetong && p.facing !== undefined && Math.abs(angDiff(p.facing, angleTo(p.x, p.y, e.x, e.y))) < D.passives.xuetong.gaze.half) dmg *= 1 + D.passives.xuetong.gaze.dmg; // 血瞳：你面朝方向扇面里的敌人更痛
   if (!RAW && S.t < S.glyUntil) dmg *= 1 + S.glyK;    // 刚烈魔印：挨了打，越挨越狠
@@ -1106,6 +1110,8 @@ function hitEnemy(e, base, opts) {
     if (CF.pct && !(S.t - e.pctT < 1)) { e.pctT = S.t; const x = e.maxHp * CF.pct; dmgLog('x:camp', Math.min(x, Math.max(0, e.hp))); e.hp -= x; dmgNumber(e.x + rand(-6, 6), e.y - e.r - 20, String(Math.round(x)), '#ff9ad0', 16); }
     e.dealt = (e.dealt || 0) + dmg;
   }
+  if (e.def.dongfeng) zyFloor(e); // 神周瑜：血到两成锁住（既生瑜，何生亮），冲杀时打不死
+  if (S.passives.huifei && e.burnT > S.t && !(opts && (opts.ash || opts.src === 'e:fire')) && Math.random() < D.passives.huifei.ash.chance) zyAsh(e); // 灰飞烟灭：把剩下的灼烧一下子烧完
   if (!(e.boss || e.ai) || S.t - (e.flashT || -9) > 0.5) { e.flash = 0.09; e.flashT = S.t; } // 受击闪白：名将、精英最多半秒闪一下（后期一秒挨几十下，一直闪就整个是白的，看不清）
   const ha = opts && opts.kbAngle !== undefined ? opts.kbAngle : angleTo(p.x, p.y, e.x, e.y);
   if (opts && opts.kb) {
@@ -1439,6 +1445,7 @@ function hurtPlayer(amount, el = atkEl, src = atkSrc) {
   const ar = S.endless ? Math.min(pa * LT.armorK / (pa + LT.armorK), raw / 2) : pa; // 无尽里护甲递减，最多减掉这一下的一半
   const dmg = Math.max(1, Math.round(raw - ar));
   p.hp -= dmg;
+  if (src && src.zyNote) S.zyNoteHit = S.t; // 神周瑜顾曲的音打中了你：这一曲没有周郎顾
   if (S.passives.xuehen) S.xhT = S.t + D.passives.xuehen.hurt.dur; // 雪恨：挨了打几秒内伤害提高
   if (S.passives.ganglieyin) { const G = D.passives.ganglieyin.stack; S.glyN = S.t < S.glyUntil ? Math.min(G.max, S.glyN + 1) : 1; S.glyUntil = S.t + G.dur; S.glyK = S.glyN * G.per; } // 刚烈魔印：挨一下叠一层
   if (S.passives.tiebu) { const R = D.passives.tiebu.rage; S.ironRage = R.base + R.perLv * (passiveEff(D.passives.tiebu, S.passives.tiebu) - 1); } // 铁布衫：挨了打，下一刀更狠
@@ -1553,6 +1560,8 @@ function killEnemy(e) {
   if (e.def && e.def.guicai && guojiaDown(e)) return; // 神郭嘉遗计定辽东：第一次打空不死
   if (e.def && e.def.weiwu && caoDown(e)) return; // 神曹操割发代首：第一次打空不死
   if (e.def && e.def.xiliang && maDown(e)) return; // 神马超败走西凉：第一次打空不死
+  if (e.def && e.def.dongfeng && zyDown(e)) return; // 神周瑜既生瑜，何生亮：冲杀完、跪过地才打得死
+  if (e.zyShip) zyShipBoom(e); // 火船被打爆：炸开一团火，铁索断
   if (e.def && e.def.xuetong && moxiaDown(e)) return; // 魔夏侯惇啖睛化魔：第一次打空不死
   if (e.def && e.def.mozhen && mozhenDown(e)) return; // 魔甄姬魔血尽 · 化蛇：第一次打空不死
   e.dead = true;
@@ -1645,6 +1654,7 @@ function onBossDeath(e) {
   if (g.guicai) { guojiaDefeated(e); return; } // 神郭嘉：遗计锦囊小概率掉
   if (g.weiwu) { caoDefeated(e); return; } // 神曹操：传国玉玺小概率掉
   if (g.xiliang) { maDefeated(e); return; } // 神马超：神威银枪小概率掉
+  if (g.dongfeng) { zyDefeated(e); return; } // 神周瑜：赤壁焚江剑小概率掉
   if (g.xuetong) { moxiaDefeated(e); return; } // 魔夏侯惇：血瞳魔刃小概率掉
   if (g.mozhen) { mozhenDefeated(e); return; } // 魔甄姬：九曲蛇骨笛小概率掉
   if (g.mojiao) { mojiaoDefeated(e); return; } // 魔张角：黄天魔诏小概率掉
@@ -1731,7 +1741,7 @@ function onBuildingDestroyed(e) {
   }
   else if (rw.type === 'shen') { // 枪魂冢：神赵云现身；鱼腹浦八阵：神诸葛现身
     S.specialDone[e.bid] = true;
-    later(1.2, () => rw.gid === 'shenzhuge' ? spawnWolong(e.x, e.y + 20) : rw.gid === 'shenguanyu' ? spawnGuan(e.x, e.y + 20) : rw.gid === 'shenguojia' ? spawnGuojia(e.x, e.y + 20) : rw.gid === 'shencaocao' ? spawnCao(e.x, e.y + 20) : rw.gid === 'shenmachao' ? spawnMa(e.x, e.y + 20) : spawnShen(e.x, e.y + 20)); // 玉泉山：神关羽
+    later(1.2, () => rw.gid === 'shenzhuge' ? spawnWolong(e.x, e.y + 20) : rw.gid === 'shenguanyu' ? spawnGuan(e.x, e.y + 20) : rw.gid === 'shenguojia' ? spawnGuojia(e.x, e.y + 20) : rw.gid === 'shencaocao' ? spawnCao(e.x, e.y + 20) : rw.gid === 'shenmachao' ? spawnMa(e.x, e.y + 20) : rw.gid === 'shenzhouyu' ? spawnZy(e.x, e.y + 20) : spawnShen(e.x, e.y + 20)); // 玉泉山：神关羽
     msg = rw.msg;
   }
   else if (rw.type === 'twins') { // 炼狱虎牢关：魔吕布、魔貂蝉一起现身
@@ -2882,6 +2892,7 @@ function director(dt) {
   guojiaDirector(); // 145 级：白狼山
   caoDirector(); // 175 级：铜雀台
   maDirector(); // 200 级：潼关
+  zyDirector(); // 210 级：三江水寨
   moxiaDirector(); // 120 级：血瞳营
   mozhenDirector(); // 100 级：洛水魔渊
   const c = chap(), ct = ctime(), evs = S.endless ? null : chEvents(S.ch);
@@ -2985,8 +2996,13 @@ function updatePlayer(dt) {
   }
   const bound = !!S.hook || S.t < S.rootT;
   const ctl = bound ? 0 : ch ? 0.45 : 1;
-  const yx = (S.t < (S.yxT || 0) ? 1 + S.yxSpeed : 1) * (S.t < (S.ultSpdT || 0) ? 1 + S.ultSpd : 1) * (S.mbtOn ? 1 + D.passives.mabuting.move.speed : 1); // 游侠：闪现后几秒跑得更快；猎户「射日」之后也是；马不停蹄走起来更快
+  const yx = (S.t < (S.yxT || 0) ? 1 + S.yxSpeed : 1) * (S.t < (S.ultSpdT || 0) ? 1 + S.ultSpd : 1) * (S.mbtOn ? 1 + D.passives.mabuting.move.speed : 1) * (S.passives.xiongzi && p.hp >= p.maxHp * D.passives.xiongzi.high.at ? 1 + D.passives.xiongzi.high.speed : 1); // 雄姿英发：血多时走得快；游侠：闪现后几秒跑得更快；猎户「射日」之后也是；马不停蹄走起来更快
   let vx = mx * p.speed * rampage * slowed * ctl * yx, vy = my * p.speed * rampage * slowed * ctl * yx;
+  if (S.zyGale && !bound) { // 神周瑜东风火旋：顺风走得快、逆风走得慢，风还推着你走
+    const G = S.zyGale.u, wa = zyWindA(), c = Math.cos(wa), s = Math.sin(wa), sp = Math.hypot(vx, vy);
+    if (sp > 1) { const al = (vx * c + vy * s) / sp, k = al > 0 ? 1 + G.tail * al : 1 + G.head * al; vx *= k; vy *= k; }
+    vx += c * G.push; vy += s * G.push;
+  }
   const F = S.iceField;
   if (F && !F.melt && Math.hypot(p.x - F.x, p.y - F.y) < F.r) { // 甄姬「冰封千里」的冰面：速度慢慢跟上摇杆——起步慢、松手停不住、转弯带着惯性往外甩
     const k = Math.min(1, F.u.grip * dt);
@@ -4113,6 +4129,22 @@ function updateSkills(dt) {
         punch(0.3); sfx('boss');
         break;
       }
+      case 'fireGust': { // 风助火势（神周瑜）：朝你走的方向（站着就朝最近的敌人）刮一阵东风，扇形里的敌人受伤、被吹开；着火的把火引到身边（zyGustSpread）
+        s.t -= dt;
+        if (s.t > 0) break;
+        const len = L.len * p.areaMul;
+        let a = p.moving ? p.facing : null;
+        if (a === null) { const tgt = nearest(p.x, p.y, len + 40); if (!tgt) { s.t = 0.3; break; } a = angleTo(p.x, p.y, tgt.x, tgt.y); }
+        s.t = L.cd * p.cdMul;
+        const lit = [];
+        near(p.x, p.y, len + 48, e => { if (e.dead || !inWedge(e.x, e.y, p.x, p.y, a, len, L.half, e.r)) return; if (e.burnT > S.t && !e.building) lit.push(e); hitEnemy(e, L.dmg, { kb: L.kb, kbAngle: a, quiet: true }); });
+        zyGustSpread(lit, L);
+        fxTex('slash', p.x + Math.cos(a) * len * 0.5, p.y - 10 + Math.sin(a) * len * 0.5, { w: len * 1.1, h: len * 0.7, rot: a + Math.PI / 2, rgb: '255,200,150', life: 0.3, grow: 1.15, a: 0.6 });
+        for (let i = 0; i < (lateFx() ? 4 : 10); i++) { const b = a + rand(-L.half, L.half), sp = rand(500, 800); fxp({ type: 'spark', x: p.x + Math.cos(b) * 30, y: p.y - 14 + Math.sin(b) * 30, vx: Math.cos(b) * sp, vy: Math.sin(b) * sp, drag: 2.5, life: 0.4, rgb: '255,230,200', size: 2 }); }
+        if (lit.length) addNumber(p.x, p.y - 46, '风助火势', '#ffb080', 16);
+        sfx('swing');
+        break;
+      }
       case 'backThrust': { // 回马枪（神马超）：朝最近的敌人刺一枪，紧接着回身朝反方向再刺一枪；闪现落地时立刻朝来的方向回刺一枪（S.huimaNow 是闪现的方向，见闪现）
         s.t -= dt;
         const now = S.huimaNow;
@@ -4362,6 +4394,7 @@ function tryUlt(e) {
   if (e.deadSky) ok = ok.filter(u => u.type !== 'deadSky');   // 魔张角：苍天已死只有一次
   if (g.wusheng) ok = ok.filter(u => !(u.type === 'manifest' && e.manifest) && !(u.type === 'wineCut' && S.t < (e.wineCd || 0))); // 神关羽：玉泉显圣只有一次，温酒斩有冷却
   ok = ok.filter(u => !(u.once && e.ultUsed && e.ultUsed[u.id])); // once：一场只放一次（袁绍屯粮乌巢）
+  if (g.dongfeng) ok = ok.filter(u => !(u.type === 'zyHeavenFire' && S.t < (e.zyTfCd || 0))); // 神周瑜：朱雀天火放完 cd 秒内不再放
   if (g.liuxiang && S.xuCity && S.xuCity.boss === e) ok = ok.filter(u => u.type !== 'cityHold'); // 荀彧：城墙还在，不再筑城
   if (!ok.length) return false;
   e.ultUsed = e.ultUsed || {};
@@ -4571,6 +4604,8 @@ function runUlt(e, dt) {
   if (g.youyu && !U.go && youyuTick(e, U, dt)) return; // 袁绍「优柔寡断」：先犹豫一下，这时挨够了打就作废
   U.t -= dt;
   switch (u.type) {
+    // 神周瑜：周郎顾曲、火船连环、樯橹灰飞、东风火旋（见「三江水寨：神周瑜」）
+    case 'zyMelody': case 'zyFireships': case 'zyFireWall': case 'zyGale': case 'zyHeavenFire': zyUlt(e, U, u, dt, DMG, rgb); break;
     // 冲锋类：吕布骑赤兔三连冲、张飞长距离突刺、赵云七进七出
     case 'mountDash': case 'lanceDash': case 'sevenDash': {
       if (U.phase === 0) {
@@ -10215,7 +10250,7 @@ function drawSoulOver() {
     ctx.beginPath(); ctx.arc(G.gx, G.gy, 26, -Math.PI / 2, -Math.PI / 2 + TAU * form); ctx.stroke(); ctx.restore();
   }
 }
-function updateGuojiaFx(dt) { updateGoBoard(dt); updateSoul(dt); updateZiwu(); updateCaoFx(dt); updateYuanXun(dt); updateJM(dt); updateMaFx(); }
+function updateGuojiaFx(dt) { updateGoBoard(dt); updateSoul(dt); updateZiwu(); updateCaoFx(dt); updateYuanXun(dt); updateJM(dt); updateMaFx(); updateZyFx(dt); }
 // —— 魏延 · 脑后反骨（data.js 的 generals.weiyan、weiyan.fangu）——
 const WY = D.weiyan;
 // 朝向：平时慢慢转向你；冲得快时朝冲的方向；收招、被定住、锁住朝向（子午谷、踢灯、谁敢杀我）时不转
@@ -12882,6 +12917,739 @@ function drawPangOver() {
   if (S.t < S.sanceT) { const p = S.player; ctx.save(); ctx.globalCompositeOperation = 'lighter'; FX.glow(ctx, p.x, p.y - 20, 46, '255,170,90', 0.35 + 0.1 * Math.sin(S.t * 8)); ctx.restore(); } // 下策：退守时身上一层橙光
 }
 
+// ============ 三江水寨：神周瑜（2026-12-12，data.js 的 buildings.sanjiang、generals.shenzhouyu、dongfeng、enemies.huochuan）============
+// 东风（S.zyWind）：他在场时全场有风，屏幕边的风旗指着风向；他放的火（S.ezones 里带 zyDrift 的）顺风飘；每 every 秒转一次向，转之前风旗先摇 warn 秒
+// 大招（runUlt → zyUlt）：
+//   周郎顾曲 zyMelody：琴音环（S.erings）、音刃（S.eproj 'zyNote'）、落音（S.hazards）轮着来，都带 zyNote（打中你时 hurtPlayer 记下 S.zyNoteHit）；
+//     整曲一下没挨到 → 周郎顾（e.zyGuT：停 dur 秒、受伤增加），挨到了 → 曲急（e.zyJi：下一曲更快）
+//   火船连环 zyFireships：火船是小兵 huochuan（自己走 zyShipMove），两两铁索相连（S.zyChains）；打爆一艘铁索就断，炸开的火顺风飘
+//   樯橹灰飞 zyFireWall：S.zyWall 整面火墙顺风推过全屏，只有江心沙洲没火；推完风向一转再来
+//   东风火旋 zyGale：S.zyGale 狂风（updatePlayer 里顺风快、逆风慢、推着你走）+ S.zyWhirls 火旋风顺风扫过、把你往里吸
+//   朱雀天火 zyHeavenFire（2026-12-13）：S.zyTf 一只朱雀（ZY_BIRD 鸟形）——升天 → 翼下几巡（天火落满全屏，只有翼影里不烧）→ 投火（红影里炸，八根火羽 S.zyFeathers）→ 落地力竭（e.zyTfSpentT）
+// 既生瑜，何生亮（e.zyJs：rage → kneel → done，防秒）：血到 at 以下就锁住（hitEnemy 的 zyFloor，溢出的伤害不算；killEnemy 的 zyDown 兜底），
+//   摔琴拔剑冲 rage 秒（受伤 -dr、打不死），再箭疮迸裂跪 kneel 秒（受伤 +kneelVuln），之后才打得死
+// 他掉的：赤壁焚江剑（神兵 fireWave，S.zyWaves）、赤壁东风（神魔技 chibifeng，S.zyFws）、风助火势（技能 fireGust）、雄姿英发、灰飞烟灭（物品，见 hitEnemy、updatePlayer）
+const ZY = D.dongfeng;
+const zyOf = () => S.bossList.find(b => b.def.dongfeng && !b.dead);
+const zyWindA = () => S.zyWind ? S.zyWind.a : 0;
+const ZY_DIRS = ['东', '东南', '南', '西南', '西', '西北', '北', '东北'];
+const zyWindName = a => ZY_DIRS[((Math.round((a + Math.PI) / (Math.PI / 4)) % 8) + 8) % 8] + '风'; // 风往 a 吹，是从 a + π 那边来的（画面往下是南）
+const zyDmg = (e, u, m) => Math.max(e.dmg * m, u.pct ? S.player.maxHp * u.pct * m / (u.dmg || 1) : 0); // 同 runUlt 里的 DMG
+function zyDirector() {
+  const G = D.buildings.sanjiang;
+  if (S.player.level < G.unlockLv) return;
+  if (S.zyAgainAt && S.t >= S.zyAgainAt) { S.zyAgainAt = 0; S.specialDone.sanjiang = false; }
+  if (S.specialDone.sanjiang || zyOf() || S.enemies.some(e => e.bid === 'sanjiang' && !e.dead)) return;
+  const dir = placeSpecial('sanjiang', 640, 640); // 东南（江东）；离别的神魔关隘太近会换方向
+  const e = S.enemies.find(x => x.bid === 'sanjiang' && !x.dead);
+  if (e && S.zyRound) e.hp = e.maxHp *= 1 + G.roundHp * S.zyRound; // 一轮比一轮厚
+  banner('三江水寨', S.zyRound ? `江上战鼓再起 · 第 ${S.zyRound + 1} 回` : `${dir}方，江上琴声悠悠`);
+}
+function spawnZy(x, y) {
+  const G = D.buildings.sanjiang, round = S.zyRound || 0;
+  spawnBoss('shenzhouyu', false, x, y);
+  const e = S.bossList[S.bossList.length - 1];
+  e.hp = e.maxHp *= 1 + G.roundHp * round; e.dmg *= 1 + G.roundDmg * round;
+  zyWindStart(e);
+}
+// 东风起：第一阵从他那边吹向你（他在上风）
+function zyWindStart(e) {
+  const p = S.player, a = e ? angleTo(e.x, e.y, p.x, p.y) : rand(0, TAU);
+  S.zyWind = { a, toA: null, nextT: S.t + ZY.wind.every, born: S.t };
+  addNumber(p.x, p.y - 70, `东风已起 · ${zyWindName(a)}`, '#ffe0b0', 20);
+}
+// 每帧（名将 AI 最前面）：既生瑜的冲杀和跪地、周郎顾时停住。返回 true 表示这一帧不用再走普通名将的逻辑
+function zyTick(e, dt) {
+  if (!S.zyWind) zyWindStart(e);
+  if (e.zyJs === 'rage') return zyRageTick(e, dt);
+  if (e.zyJs === 'kneel') {
+    e.kvx = e.kvy = 0;
+    if (Math.random() < 0.3) fxp({ type: 'ember', x: e.x + rand(-e.r, e.r) * 0.5, y: e.y - rand(10, e.r * 2), vx: 0, vy: rand(-50, -20), drag: 1, life: 0.6, rgb: '200,40,30', size: rand(4, 7) }); // 箭疮的血
+    if (S.t >= e.zyJsT) { e.zyJs = 'done'; e.state = 'recover'; e.stateT = 0.5; e.ultT = Math.min(e.ultT, 3); addNumber(e.x, e.y - 100, '强撑再战', '#ffd0a0', 20); }
+    return true;
+  }
+  if (!e.zyJs && e.hp < e.maxHp * ZY.jisheng.at) { zyJisheng(e); return true; }
+  if (e.zyGuT) {
+    if (S.t < e.zyGuT) { e.kvx = e.kvy = 0; return true; }
+    e.zyGuT = 0;
+  }
+  return false;
+}
+// hitEnemy：周郎顾、既生瑜、箭疮迸裂时的伤害倍数
+function zyMul(e) {
+  const J = ZY.jisheng;
+  if (e.zyJs === 'rage') { if (S.t - (e.zyTagT || -9) > 2.5) { e.zyTagT = S.t; addNumber(e.x, e.y - e.r * 3, `拔剑冲杀 · 伤害 -${Math.round(J.dr * 100)}% · 等他箭疮迸裂`, '#ffc8a0', 14); } return 1 - J.dr; }
+  if (e.zyJs === 'kneel') return 1 + J.kneelVuln;
+  if (e.zyGuT > S.t) return 1 + ZY.gu.vuln;
+  if (e.zyTfSpentT > S.t) return 1 + (e.zyTfVuln || 0); // 朱雀天火之后落地力竭
+  return 1;
+}
+// hitEnemy 扣完血：血到 at 以下锁住（溢出的伤害不算），冲杀时不会掉到 0
+function zyFloor(e) {
+  if (!e.zyJs) { if (e.hp < e.maxHp * ZY.jisheng.at) zyJisheng(e); }
+  else if (e.zyJs === 'rage' && e.hp < 1) e.hp = 1;
+}
+// killEnemy：别的路子把血扣空了也一样先「既生瑜」；返回 true 表示这次不算死
+function zyDown(e) {
+  if (!e.zyJs) { zyJisheng(e); return true; }
+  if (e.zyJs === 'rage') { e.hp = 1; return true; }
+  return false;
+}
+function zyJisheng(e) {
+  const J = ZY.jisheng, dur = Math.round(campTime(e, J.rage) * 10) / 10; // 入魔「禁疗」：冲杀时间缩短
+  if (e.ult) ultDone(e, 0);
+  e.zyJs = 'rage'; e.zyJsT = S.t + dur; e.hp = e.maxHp * J.at; e.zyGuT = 0; e.zyQin = false; e.kvx = e.kvy = 0; e.mounted = false; e.state = 'recover'; e.stateT = 0;
+  e.zyDash = { ph: 'gap', t: 1.0, n: 0 };
+  S.zyWall = null; // 正在推的火墙收掉
+  if (S.zyTf) zyTfEnd(); // 朱雀天火收掉
+  showUltCutin(e, J); // 特写 +「既生瑜……何生亮！」
+  addNumber(e.x, e.y - 100, '琴弦尽断 · 摔琴拔剑', '#ffb080', 24);
+  banner('神周瑜 · 既生瑜，何生亮', `他拔剑冲杀 ${dur} 秒：受伤 -${Math.round(J.dr * 100)}%、打不死；之后箭疮迸裂，跪地受伤 +${Math.round(J.kneelVuln * 100)}%`);
+  for (let i = 0; i < 16; i++) fxp({ type: 'spark', x: e.x + rand(-24, 24), y: e.y - rand(6, 30), vx: rand(-280, 280), vy: rand(-320, -60), drag: 2, life: 0.7, rgb: i % 2 ? '255,235,190' : '150,100,60', size: rand(2, 4) }); // 断弦、碎木
+  screenFlash('255,120,60', 0.3); S.shake = Math.max(S.shake, 12); punch(0.6); sfx('boss');
+}
+// 冲杀：亮线 → 顺着线冲过你（冲过的路上留火，顺风飘）→ 歇一下，反复；时间到了箭疮迸裂
+function zyRageTick(e, dt) {
+  const J = ZY.jisheng, p = S.player, Dh = e.zyDash, rgb = '255,120,50';
+  e.hp = Math.max(1, e.hp); e.kvx = e.kvy = 0;
+  if (S.t >= e.zyJsT && Dh.ph !== 'go') {
+    e.zyJs = 'kneel'; e.zyJsT = S.t + J.kneel; e.zyDash = null;
+    if (Dh.tl) Dh.tl.life = 0;
+    addNumber(e.x, e.y - 100, `箭疮迸裂 · 受伤 +${Math.round(J.kneelVuln * 100)}%`, '#ffd0a0', 24);
+    banner('神周瑜 · 箭疮迸裂', `他跪地 ${J.kneel} 秒，受伤 +${Math.round(J.kneelVuln * 100)}%——这之后才打得死`);
+    fxTex('ring', 0, 0, { follow: e, oy: e.r * 0.5, w: e.r * 6, h: e.r * 6, rgb: '200,60,40', under: true, flat: 0.55, life: 0.6, grow: 1.6, core: 0.5 });
+    S.shake = Math.max(S.shake, 8); sfx('slam');
+    return true;
+  }
+  Dh.t -= dt;
+  if (Dh.ph === 'gap') {
+    if (Dh.t <= 0) {
+      const a = angleTo(e.x, e.y, p.x, p.y), d = Math.sqrt(dist2(e.x, e.y, p.x, p.y));
+      Dh.ph = 'tele'; Dh.t = J.tele; Dh.a = a; Dh.len = Math.min(1100, d + J.over); e.fx = Math.cos(a) >= 0 ? 1 : -1;
+      Dh.tl = tele({ kind: 'line', x: e.x, y: e.y, a, len: Dh.len + e.r, w: J.dashW, life: J.tele, rgb });
+    }
+  } else if (Dh.ph === 'tele') {
+    if (Dh.t <= 0) {
+      Dh.ph = 'go'; Dh.left = Dh.len; Dh.hit = false; Dh.trail = 0; sfx('swing');
+      fxTex('thrust', e.x + Math.cos(Dh.a) * Dh.len * 0.5, e.y - e.r * 0.6 + Math.sin(Dh.a) * Dh.len * 0.5, { w: Dh.len * 1.1, h: J.dashW * 1.4, rot: Dh.a, rgb, life: 0.35, sx: 1.2, core: 0.7 });
+    }
+  } else {
+    const st = Math.min(Dh.left, J.dashSpeed * dt);
+    e.x += Math.cos(Dh.a) * st; e.y += Math.sin(Dh.a) * st; Dh.left -= st; Dh.trail += st;
+    if (Dh.trail >= J.trailGap) { Dh.trail = 0; S.ezones.push({ x: e.x, y: e.y + 6, r: J.trailR, life: J.trailLife, max: J.trailLife, dmg: zyDmg(e, J, J.trail), tick: 0.45, tt: 0, rgb: '255,110,40', zyDrift: true }); }
+    if (!Dh.hit && dist2(e.x, e.y, p.x, p.y) < (J.dashW / 2 + p.r) ** 2) { Dh.hit = true; hurtPlayer(zyDmg(e, J, J.dmg), 'fire', e); }
+    if (Math.random() < 0.8) fxp({ type: 'ember', x: e.x + rand(-12, 12), y: e.y - rand(4, 40), vx: -Math.cos(Dh.a) * 160, vy: -Math.sin(Dh.a) * 160, drag: 3, life: 0.4, rgb: '255,140,60', size: rand(5, 9) });
+    if (Dh.left <= 0) { Dh.ph = 'gap'; Dh.t = J.gap; Dh.n++; S.shake = Math.max(S.shake, 4); }
+  }
+  return true;
+}
+// 周郎顾：整曲一下没挨到，他停琴回头看你
+function zyGu(e) {
+  const G = ZY.gu;
+  e.zyJi = 0; e.zyGuT = S.t + G.dur;
+  addNumber(e.x, e.y - 110, `周郎顾 · 受伤 +${Math.round(G.vuln * 100)}%`, '#ffe08a', 24);
+  const vl = D.voice[e.gid]; if (vl && vl.ult.gu) speak(e.gid, 'ult_gu', `“${vl.ult.gu}”`);
+  fxTex('ring', 0, 0, { follow: e, oy: e.r * 0.5, w: e.r * 6, h: e.r * 6, rgb: '255,225,140', under: true, flat: 0.55, life: 0.6, grow: 1.6, core: 0.5 });
+  screenFlash('255,225,150', 0.15); sfx('level');
+}
+// 四个大招（runUlt 里分过来；U.t 已经减过 dt）
+function zyUlt(e, U, u, dt, DMG, rgb) {
+  const p = S.player, toP = angleTo(e.x, e.y, p.x, p.y);
+  e.kvx = e.kvy = 0;
+  switch (u.type) {
+    case 'zyMelody': { // 周郎顾曲：一曲 notes 个音，环 / 扇形音刃 / 落音轮着来
+      if (U.phase === 0) {
+        U.phase = 1; U.k = 0; U.t = 0.4; U.beat = u.beat * Math.pow(1 - ZY.ji.k, e.zyJi || 0); U.t0 = S.t; e.zyQin = true;
+        if (e.zyJi) addNumber(e.x, e.y - 100, `曲急 · 第 ${e.zyJi} 层`, '#ffb080', 18);
+      } else if (U.phase === 1) {
+        if (U.t > 0) break;
+        if (U.k >= u.notes) { U.phase = 2; U.t = 1.1; break; } // 等最后几个音落完
+        const kind = U.k % 3, dmg = DMG(u.dmg);
+        if (kind === 0) S.erings.push({ x: e.x, y: e.y, r: e.r, speed: u.ringSpeed, maxR: u.ringMax, gapA: toP + rand(-1.3, 1.3), gap: u.gap, dmg, rgb: '255,170,90', zyNote: true });
+        else if (kind === 1) for (let i = 0; i < u.fan; i++) { const a = toP + (i / (u.fan - 1) - 0.5) * u.fanSpread; S.eproj.push({ kind: 'zyNote', x: e.x, y: e.y - 24, vx: Math.cos(a) * u.bladeSpeed, vy: Math.sin(a) * u.bladeSpeed, r: 11, dmg, life: 3, zyNote: true }); }
+        else addHazard(p.x, p.y, u.dropR, u.dropTele, dmg, '255,170,90', { zyNote: true });
+        fxTex('ring', e.x, e.y - 10, { w: 70, h: 70, rgb: '255,200,130', life: 0.3, grow: 2, core: 0.5 });
+        U.k++; U.t = U.beat; sfx('pick');
+      } else if (U.t <= 0) {
+        e.zyQin = false;
+        const hit = S.zyNoteHit >= U.t0;
+        ultDone(e, 0.5);
+        if (!hit) zyGu(e);
+        else { e.zyJi = Math.min(ZY.ji.max, (e.zyJi || 0) + 1); addNumber(e.x, e.y - 100, '曲有误 · 下一曲更急', '#ffb080', 18); }
+      }
+      break;
+    }
+    case 'zyFireships': { // 火船连环：上风边一排火船两两铁索相连，顺风冲过全屏
+      if (U.phase === 0) {
+        const wa = zyWindA(), c = Math.cos(wa), s = Math.sin(wa), n = u.ships + (e.enraged ? 2 : 0), wait = 1.1, run = u.startD * 2.1;
+        const cx = p.x - c * u.startD, cy = p.y - s * u.startD;
+        let prev = null;
+        for (let i = 0; i < n; i++) {
+          const off = (i - (n - 1) / 2) * u.laneGap, x = cx - s * off, y = cy + c * off;
+          const m = spawnEnemy('huochuan', x, y);
+          if (m.elite) { m.elite = false; m.r = m.def.r; m.maxHp /= 6; m.hp = m.maxHp; } // 火船不出金圈精英
+          m.zyShip = { a: wa, speed: u.shipSpeed, left: run, wait, dmg: DMG(u.dmg), w: u.shipW, boomR: u.boomR, pair: null, hit: false };
+          m.fx = c >= 0 ? 1 : -1;
+          tele({ kind: 'line', x, y, a: wa, len: run, w: u.shipW, life: wait, rgb });
+          if (i % 2) { const pr = { a: prev, b: m, hit: false, dmg: DMG(u.dmg) * 0.8, w: u.chainW }; prev.zyShip.pair = pr; m.zyShip.pair = pr; S.zyChains.push(pr); }
+          else prev = m;
+        }
+        addNumber(e.x, e.y - 100, '火船连环', '#ffb080', 20);
+        U.phase = 1; U.t = wait + 0.6; sfx('boss');
+      } else if (U.t <= 0) ultDone(e, 0.4);
+      break;
+    }
+    case 'zyFireWall': { // 樯橹灰飞：整面火墙顺风推过全屏，只有江心沙洲没火；推完风向一转再来
+      const n = u.passes + (e.enraged ? 1 : 0);
+      if (U.phase === 0) {
+        if (!S.zyWind) zyWindStart(e);
+        const w = S.zyWind;
+        if (U.n > 0) { w.a += Math.PI + rand(-0.6, 0.6); addNumber(p.x, p.y - 70, `风向一转 · ${zyWindName(w.a)}`, '#ffe0b0', 20); }
+        w.toA = null; w.nextT = S.t + ZY.wind.every; // 这一招里风只跟着火墙转
+        const a = w.a, D0 = 900, isles = [];
+        for (let k = 0; k < 60 && isles.length < u.islands; k++) {
+          const r = isles.length ? rand(150, 400) : rand(110, 240), t = rand(0, TAU), x = p.x + Math.cos(t) * r, y = p.y + Math.sin(t) * r;
+          if (isles.every(o => dist2(o.x, o.y, x, y) > (u.islandR * 2.3) ** 2)) isles.push({ x, y });
+        }
+        S.zyWall = { a, sx: p.x - Math.cos(a) * D0, sy: p.y - Math.sin(a) * D0, d: 0, maxD: D0 * 2, speed: u.wallSpeed, w: u.bandW, isles, R: u.islandR, dmg: DMG(u.dmg), hit: false, go: false, born: S.t, boss: e };
+        if (!U.n) addNumber(e.x, e.y - 100, '樯橹灰飞 · 躲进沙洲', '#ffb080', 20);
+        U.phase = 1; U.t = u.tele; sfx('boss');
+      } else if (U.phase === 1) {
+        const Wl = S.zyWall;
+        if (!Wl) { ultDone(e, 0.5); break; }
+        if (U.t <= 0 && !Wl.go) { Wl.go = true; S.shake = Math.max(S.shake, 6); punch(0.3); }
+        if (Wl.go && Wl.d >= Wl.maxD) {
+          S.zyWall = null; U.n++;
+          if (U.n >= n) ultDone(e, 0.6); else { U.phase = 2; U.t = u.gap; }
+        }
+      } else if (U.t <= 0) U.phase = 0;
+      break;
+    }
+    case 'zyHeavenFire': zyHeavenFire(e, U, u, dt, DMG); break;
+    case 'zyGale': { // 东风火旋：狂风大作，上风处卷起几道火旋风顺风扫过
+      if (U.phase === 0) {
+        const wa = zyWindA(), c = Math.cos(wa), s = Math.sin(wa), n = u.whirls + (e.enraged ? 1 : 0);
+        S.zyGale = { until: S.t + u.dur, u, born: S.t };
+        for (let i = 0; i < n; i++) {
+          const off = (i - (n - 1) / 2) * 260 + rand(-60, 60), bx = p.x - c * 760 - s * off, by = p.y - s * 760 + c * off, delay = i * 0.45;
+          S.zyWhirls.push({ x: bx, y: by, bx, by, a: wa, speed: u.whirlSpeed * rand(0.9, 1.1), sway: u.sway, ph: rand(0, TAU), R: u.whirlR, pullR: u.pullR, pull: u.pull, tick: u.tick, tt: 0, dmg: DMG(u.dmg), t: -delay, life: 1600 / u.whirlSpeed });
+          tele({ kind: 'line', x: bx, y: by, a: wa, len: 1500, w: u.whirlR * 2, life: 0.9 + delay, rgb });
+        }
+        addNumber(p.x, p.y - 70, '狂风大作 · 顺风快、逆风慢', '#ffe0b0', 20);
+        U.phase = 1; U.t = 1.6; S.shake = Math.max(S.shake, 6); sfx('boss');
+      } else if (U.t <= 0) ultDone(e, 0.4);
+      break;
+    }
+  }
+}
+// —— 朱雀天火 ——
+// 朱雀的鸟形（俯视，头朝 +x、翅膀往两边展开，翼展约 660，翅根最宽约 200、翅尖窄）：天上的朱雀、地上的翼影、判定都用这一个多边形
+const ZY_BIRD = (() => {
+  const L = 330, le = v => 50 - 0.28 * v, ch = v => 200 - 110 * v / L, R = [[186, 0], [150, 14], [118, 30], [64, 40]]; // 头、颈、肩
+  for (let i = 0; i <= 6; i++) { const v = 44 + (L - 44) * i / 6; R.push([le(v) + Math.sin(i / 6 * Math.PI) * 10, v]); } // 前缘（微微鼓起）
+  R.push([-78, L + 22]); // 翅尖最长的那根飞羽
+  for (let i = 7; i >= 0; i--) { const v = 44 + (L - 44) * i / 7; R.push([le(v) - ch(v) + (i % 2 ? 0 : -18), v]); } // 后缘：一根根飞羽
+  R.push([-150, 30], [-236, 94], [-266, 46], [-252, 0]); // 尾羽
+  return [...R, ...R.slice(1, -1).reverse().map(([u, v]) => [u, -v])];
+})();
+// (x, y) 在不在朱雀的影子里（中心 cx、cy，朝 a 飞，放大 k 倍）
+function zyInBird(x, y, cx, cy, a, k) {
+  const dx = x - cx, dy = y - cy, c = Math.cos(a), s = Math.sin(a), u = (dx * c + dy * s) / k, v = (-dx * s + dy * c) / k;
+  if (u > 200 || u < -280 || Math.abs(v) > 360) return false;
+  let inside = false;
+  for (let i = 0, j = ZY_BIRD.length - 1; i < ZY_BIRD.length; j = i++) {
+    const [ui, vi] = ZY_BIRD[i], [uj, vj] = ZY_BIRD[j];
+    if ((vi > v) !== (vj > v) && u < (uj - ui) * (v - vi) / (vj - vi) + ui) inside = !inside;
+  }
+  return inside;
+}
+// 往当前路径里加一只鸟（不 beginPath，好和别的形状一起 clip）；flap：翅膀上下扇（只给天上那只用）
+function zyBirdPath(cx, cy, a, k, flap = 1) {
+  const c = Math.cos(a), s = Math.sin(a);
+  ZY_BIRD.forEach(([u, v], i) => { v *= flap; const x = cx + (u * c - v * s) * k, y = cy + (u * s + v * c) * k; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+  ctx.closePath();
+}
+function zyTfEnd() {
+  const T = S.zyTf; S.zyTf = null;
+  if (T && T.boss) T.boss.leapH = 0;
+  if (S.zyWind) { S.zyWind.toA = null; S.zyWind.nextT = S.t + ZY.wind.every; }
+}
+function zyHeavenFire(e, U, u, dt, DMG) {
+  const p = S.player, n = u.passes + (e.enraged ? 1 : 0);
+  if (U.phase === 0) { // 升天：他浮上半空，身后的朱雀展开
+    if (!S.zyWind) zyWindStart(e);
+    S.zyWind.toA = null; S.zyWind.nextT = Infinity; // 这一招里风只跟着朱雀转
+    S.zyTf = { boss: e, u, ph: 'rise', left: u.rise, n: 0, x: e.x, y: e.y, a: S.zyWind.a, k: u.span * 0.35, al: 0, fire: 0, tickT: u.tick, born: S.t, hint: false };
+    e.zyTfCd = S.t + (u.cd || 0); e.zyTfVuln = u.spentVuln;
+    U.phase = 1; S.shake = Math.max(S.shake, 6); screenFlash('255,120,60', 0.2); sfx('boss');
+    return;
+  }
+  const T = S.zyTf;
+  if (!T || T.boss !== e) { ultDone(e, 0.5); return; }
+  e.kvx = e.kvy = 0;
+  T.left -= dt;
+  const c = Math.cos(T.a), s = Math.sin(T.a);
+  const startPass = () => { // 下一巡：翼影从上风边滑进来，先不烧
+    const off = rand(-140, 140), back = u.glide * u.lead;
+    T.ph = 'lead'; T.left = u.lead; T.a = S.zyWind.a; T.k = u.span;
+    T.x = p.x - Math.cos(T.a) * back - Math.sin(T.a) * off; T.y = p.y - Math.sin(T.a) * back + Math.cos(T.a) * off;
+    if (!T.hint) { T.hint = true; addNumber(p.x, p.y - 70, '朱雀展翼 · 躲进翼影（深蓝的鸟影）', '#bfe6ff', 20); }
+  };
+  if (T.ph === 'rise') {
+    const k = 1 - Math.max(0, T.left) / u.rise;
+    e.leapH = u.lift * (1 - (1 - k) * (1 - k)); T.k = u.span * (0.35 + 0.65 * k); T.al = k; T.x = e.x; T.y = e.y;
+    if (T.left <= 0) startPass();
+    return;
+  }
+  e.leapH = u.lift + Math.sin(S.t * 2.2) * 5; // 浮在半空
+  if (T.ph === 'lead' || T.ph === 'fire' || T.ph === 'gap') { T.x += c * u.glide * dt; T.y += s * u.glide * dt; }
+  if (T.ph === 'lead') {
+    T.al = Math.min(1, T.al + dt / 0.35); T.fire = Math.max(0, T.fire - dt / 0.3);
+    if (T.left <= 0) { T.ph = 'fire'; T.left = u.pass; T.tickT = u.tick * 0.5; if (!T.n) { addNumber(p.x, p.y - 70, '天火降世', '#ffb070', 24); S.shake = Math.max(S.shake, 8); punch(0.4); } sfx('slam'); }
+  } else if (T.ph === 'fire') {
+    T.fire = Math.min(1, T.fire + dt / 0.25);
+    T.tickT -= dt;
+    if (T.tickT <= 0) {
+      T.tickT += u.tick;
+      if (!zyInBird(p.x, p.y, T.x, T.y, T.a, T.k)) { hurtPlayer(DMG(u.dmg), 'fire', T); fxp({ type: 'ember', x: p.x + rand(-14, 14), y: p.y - rand(10, 40), vx: rand(-40, 40), vy: rand(-120, -60), drag: 1, life: 0.5, rgb: '255,130,50', size: rand(6, 10) }); }
+    }
+    if (T.left <= 0) {
+      T.n++;
+      if (T.n >= n) { // 朱雀投火：红影以你为中心越变越大
+        T.ph = 'dive'; T.left = u.dive; T.x = p.x; T.y = p.y; T.a = S.zyWind.a; T.k = u.diveSpan * 0.45; T.al = 1;
+        addNumber(p.x, p.y - 70, '朱雀投火 · 跑出红影！', '#ff9a7a', 24);
+        const vl = D.voice[e.gid]; if (vl && vl.ult.touhuo) speak(e.gid, 'ult_touhuo', `“${vl.ult.touhuo}”`);
+        sfx('boss');
+      } else {
+        T.ph = 'gap'; T.left = u.gap;
+        const w = S.zyWind; w.a += (Math.random() < 0.5 ? 1 : -1) * rand(u.turnMin, u.turnMax);
+        addNumber(p.x, p.y - 70, `风向一转 · ${zyWindName(w.a)} · 朱雀转向`, '#ffe0b0', 20);
+      }
+    }
+  } else if (T.ph === 'gap') {
+    T.al = Math.max(0, T.al - dt / u.gap); T.fire = Math.max(0, T.fire - dt / 0.3);
+    if (T.left <= 0) startPass();
+  } else if (T.ph === 'dive') {
+    T.fire = Math.max(0, T.fire - dt / 0.3);
+    const k = 1 - Math.max(0, T.left) / u.dive;
+    if (k * u.dive < u.track) { T.x = p.x; T.y = p.y; } // 前一小会儿跟着你，之后定住
+    T.k = u.diveSpan * (0.45 + 0.55 * k);
+    if (T.left <= 0) { // 落下
+      const hit = zyInBird(p.x, p.y, T.x, T.y, T.a, T.k);
+      if (hit) hurtPlayer(DMG(u.boomDmg), 'fire', T); else addNumber(p.x, p.y - 70, '避开投火', '#bfe6ff', 20);
+      T.boomT = S.t; T.ph = 'land'; T.left = 0.45;
+      explosion(T.x, T.y, 150, true); explosion(T.x + Math.cos(T.a + 1.57) * 160 * T.k, T.y + Math.sin(T.a + 1.57) * 160 * T.k, 90, true); explosion(T.x - Math.cos(T.a + 1.57) * 160 * T.k, T.y - Math.sin(T.a + 1.57) * 160 * T.k, 90, true);
+      fxTex('ring', T.x, T.y, { w: 560 * T.k, h: 560 * T.k, rgb: '255,140,60', under: true, life: 0.5, grow: 1.5, core: 0.4 });
+      for (let i = 0; i < u.feathers; i++) {
+        const a = T.a + i / u.feathers * TAU + rand(-0.2, 0.2), d = rand(u.featherMin, u.featherMax);
+        S.zyFeathers.push({ x0: T.x, y0: T.y, x1: T.x + Math.cos(a) * d, y1: T.y + Math.sin(a) * d, t: 0, dur: 0.45, R: u.featherR, life: u.featherT, dmg: DMG(u.featherDmg) });
+      }
+      screenFlash('255,150,80', 0.35); S.shake = Math.max(S.shake, 14); punch(0.7); sfx('slam');
+    }
+  } else if (T.ph === 'land') {
+    e.leapH = u.lift * Math.max(0, T.left / 0.45);
+    if (T.left <= 0) {
+      zyTfEnd(); e.zyTfSpentT = S.t + u.spent;
+      ultDone(e, u.spent);
+    }
+  }
+}
+// 火船每帧（小兵移动那里分过来）：等预警亮完，顺风一直开，开出去就悄悄收掉；撞到你一下（一对船连铁索只算一下）
+function zyShipMove(m, dt) {
+  const Z = m.zyShip, p = S.player, pr = Z.pair;
+  m.kvx = m.kvy = 0;
+  if (Z.wait > 0) { Z.wait -= dt; return true; }
+  const st = Z.speed * dt;
+  m.x += Math.cos(Z.a) * st; m.y += Math.sin(Z.a) * st; Z.left -= st;
+  if (!(pr ? pr.hit : Z.hit) && dist2(m.x, m.y, p.x, p.y) < (Z.w / 2 + p.r) ** 2) { Z.hit = true; if (pr) pr.hit = true; hurtPlayer(Z.dmg, 'fire', m); }
+  if (Math.random() < (lateFx() ? 0.25 : 0.6) && onView(m.x, m.y, 60)) fxp({ type: 'ember', x: m.x + rand(-22, 22), y: m.y - rand(20, 46), vx: -Math.cos(Z.a) * 60, vy: rand(-80, -40), drag: 1, life: 0.5, rgb: Math.random() < 0.5 ? '255,120,40' : '255,190,80', size: rand(5, 9) });
+  if (Z.left <= 0) m.dead = true; // 开出去了：不算打爆，不炸
+  return true;
+}
+// 火船被打爆（killEnemy）：原地炸开一团火（顺风飘），这一对的铁索断开
+function zyShipBoom(m) {
+  const Z = m.zyShip, pr = Z.pair;
+  S.ezones.push({ x: m.x, y: m.y, r: Z.boomR * 0.7, life: 3.5, max: 3.5, dmg: Z.dmg * 0.3, tick: 0.45, tt: 0, rgb: '255,110,40', zyDrift: true });
+  explosion(m.x, m.y - 10, Z.boomR * 0.6, true);
+  fxTex('ring', m.x, m.y, { w: Z.boomR * 2, h: Z.boomR * 2, rgb: '255,140,60', under: true, life: 0.35, grow: 1.6, core: 0.4 });
+  if (pr && !pr.broken) { pr.broken = true; const o = pr.a === m ? pr.b : pr.a; addNumber((m.x + o.x) / 2, (m.y + o.y) / 2 - 30, '铁索断', '#ffd0a0', 18); }
+  sfx('slam');
+}
+// 神周瑜倒下：赤壁焚江剑小概率掉，再三选一，神魂 win 份；过一会儿三江水寨再起
+function zyDefeated(e) {
+  const G = D.buildings.sanjiang;
+  S.zyRound = (S.zyRound || 0) + 1; S.zyAgainAt = S.t + G.again;
+  zyClear();
+  banner('神周瑜 伏诛', `三江水寨 ${Math.round(G.again / 60)} 分钟后再起`);
+  fxTex('pillar', e.x, e.y - 160, { w: 140, h: 460, rgb: '255,150,80', life: 1.4, sx: 0.5, fadeIn: 0.05, core: 0.8 });
+  screenFlash('255,170,110', 0.3);
+  campShenbing(e, 'shenzhouyu'); // 神兵小概率掉，掉了三选一里多一张金卡
+  campGain('shen', CU.win); // 神魂：入魔用
+}
+function zyClear() {
+  S.zyWind = null; S.zyGale = null; S.zyWall = null; S.zyWhirls = []; S.zyTf = null; S.zyFeathers = [];
+  for (const c of S.zyChains) { c.a.dead = true; c.b.dead = true; } // 火船跟着收掉
+  S.zyChains = [];
+}
+// 每帧：东风转向、铁索、火墙、火旋风；你这边的火浪和赤壁东风
+function updateZyFx(dt) {
+  const p = S.player, e = zyOf();
+  if (!e) { if (S.zyWind || S.zyGale || S.zyWall || S.zyWhirls.length || S.zyChains.length || S.zyTf) zyClear(); }
+  else if (S.zyWind) {
+    const Wd = ZY.wind, w = S.zyWind;
+    if (w.toA === null && S.t >= w.nextT - Wd.warn) w.toA = w.a + (Math.random() < 0.5 ? 1 : -1) * rand(Wd.turnMin, Wd.turnMax);
+    if (S.t >= w.nextT) { w.a = w.toA; w.toA = null; w.nextT = S.t + Wd.every; addNumber(p.x, p.y - 70, `风向转了 · ${zyWindName(w.a)}`, '#ffe0b0', 18); }
+  }
+  if (S.zyGale && S.t >= S.zyGale.until) S.zyGale = null;
+  if (S.zyTf && (S.zyTf.boss.dead || !S.zyTf.boss.ult || S.zyTf.boss.ult.u.type !== 'zyHeavenFire')) zyTfEnd();
+  if (S.zyFeathers.length) { // 朱雀投火的火羽：飞到落点，落地烧一会儿（顺风飘）
+    for (const f of S.zyFeathers) {
+      f.t += dt;
+      if (f.t >= f.dur && !f.done) {
+        f.done = true;
+        S.ezones.push({ x: f.x1, y: f.y1, r: f.R, life: f.life, max: f.life, dmg: f.dmg, tick: 0.45, tt: 0, rgb: '255,120,40', zyDrift: true });
+        fxTex('ring', f.x1, f.y1, { w: f.R * 2.4, h: f.R * 2.4, rgb: '255,160,80', under: true, life: 0.3, grow: 1.5, core: 0.4 });
+      }
+    }
+    S.zyFeathers = S.zyFeathers.filter(f => f.t < f.dur + 0.2);
+  }
+  // 铁索：一对船都还在才连着，碰到烫你一下
+  if (S.zyChains.length) {
+    for (const c of S.zyChains) {
+      if (c.a.dead || c.b.dead) { c.dead = true; continue; }
+      if (c.hit || c.a.zyShip.wait > 0) continue;
+      const a = angleTo(c.a.x, c.a.y, c.b.x, c.b.y), len = Math.sqrt(dist2(c.a.x, c.a.y, c.b.x, c.b.y));
+      if (segDist(p.x, p.y, c.a.x, c.a.y, a, len) < c.w / 2 + p.r) { c.hit = true; hurtPlayer(c.dmg, 'fire', c); }
+    }
+    S.zyChains = S.zyChains.filter(c => !c.dead);
+  }
+  // 火墙：推过你那一下（站在沙洲上没事）
+  const Wl = S.zyWall;
+  if (Wl) {
+    if (Wl.boss.dead || !Wl.boss.ult || Wl.boss.ult.u.type !== 'zyFireWall') S.zyWall = null;
+    else if (Wl.go && Wl.d < Wl.maxD) {
+      Wl.d += Wl.speed * dt;
+      const c = Math.cos(Wl.a), s = Math.sin(Wl.a), along = (p.x - Wl.sx) * c + (p.y - Wl.sy) * s;
+      if (!Wl.hit && Math.abs(along - Wl.d) < Wl.w / 2 + p.r * 0.5 && !Wl.isles.some(o => dist2(o.x, o.y, p.x, p.y) < (Wl.R - p.r * 0.3) ** 2)) { Wl.hit = true; hurtPlayer(Wl.dmg, 'fire', Wl); }
+      const cx = Wl.sx + c * Wl.d, cy = Wl.sy + s * Wl.d;
+      for (let i = 0; i < (lateFx() ? 2 : 5); i++) { const t = rand(-700, 700), x = cx - s * t, y = cy + c * t; if (!Wl.isles.some(o => dist2(o.x, o.y, x, y) < Wl.R * Wl.R)) fxp({ type: 'ember', x, y: y - rand(0, 40), vx: c * 200, vy: s * 200 - 60, drag: 2, life: 0.6, rgb: Math.random() < 0.5 ? '255,120,40' : '255,200,90', size: rand(6, 12) }); }
+      S.shake = Math.max(S.shake, 2);
+    }
+  }
+  // 火旋风：顺风走、左右摆；靠近了把你往里吸
+  if (S.zyWhirls.length) {
+    for (const w of S.zyWhirls) {
+      w.t += dt;
+      if (w.t < 0) continue;
+      w.bx += Math.cos(w.a) * w.speed * dt; w.by += Math.sin(w.a) * w.speed * dt;
+      const off = Math.sin(w.t * 1.4 + w.ph) * w.sway; w.x = w.bx - Math.sin(w.a) * off; w.y = w.by + Math.cos(w.a) * off;
+      w.tt -= dt;
+      const d2 = dist2(w.x, w.y, p.x, p.y);
+      if (d2 < w.pullR * w.pullR && !(p.iframes > 0)) { const d = Math.sqrt(d2) || 1, k = Math.min(d, w.pull * dt * (1.2 - d / w.pullR * 0.6)); p.x += (w.x - p.x) / d * k; p.y += (w.y - p.y) / d * k; }
+      if (w.tt <= 0 && d2 < (w.R + p.r) ** 2) { w.tt = w.tick; hurtPlayer(w.dmg, 'fire', w); }
+      if (Math.random() < (lateFx() ? 0.3 : 0.8) && onView(w.x, w.y, 80)) fxp({ type: 'ember', x: w.x + rand(-w.R, w.R) * 0.6, y: w.y - rand(0, w.R * 1.6), vx: rand(-80, 80), vy: rand(-140, -60), drag: 1.5, life: 0.6, rgb: Math.random() < 0.5 ? '255,120,40' : '255,200,90', size: rand(6, 11) });
+      if (w.t > w.life) w.dead = true;
+    }
+    S.zyWhirls = S.zyWhirls.filter(w => !w.dead);
+  }
+  // —— 你这边：赤壁焚江剑的火浪（穿透，走过的地上烧几秒）——
+  if (S.zyWaves.length) {
+    const fire = S.elements.fire ? 'fire' : null;
+    for (const w of S.zyWaves) {
+      srcEach(w); // 战报：记在神兵名下
+      const st = Math.min(w.left, w.speed * dt);
+      w.x += Math.cos(w.a) * st; w.y += Math.sin(w.a) * st; w.left -= st; w.strip += st;
+      near(w.x, w.y, w.w / 2 + 48, o => { if (!o.dead && !w.hitSet.has(o.id) && dist2(w.x, w.y, o.x, o.y) < (w.w / 2 + o.r) ** 2) { w.hitSet.add(o.id); hitEnemy(o, w.dmg, { kb: 160, kbAngle: w.a, quiet: true, el: fire }); } });
+      if (w.strip >= 64) { w.strip = 0; S.zones.push({ id: nextId++, fire: true, x: w.x, y: w.y, r: w.w * 0.42, dmg: w.dmg * w.stripK, tick: 0.4, tt: 0, life: w.stripT, max: w.stripT, slow: 1 }); }
+      if (Math.random() < (lateFx() ? 0.3 : 0.8)) fxp({ type: 'ember', x: w.x + rand(-w.w, w.w) * 0.3, y: w.y - rand(0, 30), vx: Math.cos(w.a) * 120, vy: rand(-90, -40), drag: 2, life: 0.45, rgb: Math.random() < 0.5 ? '255,130,50' : '255,210,110', size: rand(6, 10) });
+      if (w.left <= 0) w.dead = true;
+    }
+    srcEach(null);
+    S.zyWaves = S.zyWaves.filter(w => !w.dead);
+  }
+  // —— 赤壁东风（神魔技）：火旋风绕着你一圈圈往外旋，卷到的受伤、着火、被甩开；名将精英定住 ——
+  if (S.zyFws.length) {
+    const fire = S.elements.fire ? 'fire' : null;
+    for (const f of S.zyFws) {
+      srcEach(f);
+      f.t += dt;
+      const k = Math.min(1, f.t / f.dur), r = f.r0 + (f.r1 - f.r0) * k, th = f.a0 + f.dir * f.spin * f.t;
+      f.x = p.x + Math.cos(th) * r; f.y = p.y + Math.sin(th) * r * 0.85;
+      near(f.x, f.y, f.R + 48, o => {
+        if (o.dead || dist2(f.x, f.y, o.x, o.y) > (f.R + o.r) ** 2 || S.t - (f.hits.has(o.id) ? f.hits.get(o.id) : -9) < f.hitCd) return;
+        f.hits.set(o.id, S.t);
+        hitEnemy(o, f.dmg, { kb: 220, kbAngle: angleTo(p.x, p.y, o.x, o.y), quiet: true, el: fire });
+        if ((o.boss || o.ai) && !o.building && !f.rooted.has(o.id) && !untargetable(o)) { f.rooted.add(o.id); smjRoot(o, f.root, f.rgb); }
+      });
+      if (Math.random() < (lateFx() ? 0.3 : 0.8)) fxp({ type: 'ember', x: f.x + rand(-f.R, f.R) * 0.6, y: f.y - rand(0, f.R * 1.6), vx: rand(-80, 80), vy: rand(-140, -60), drag: 1.5, life: 0.6, rgb: Math.random() < 0.5 ? '255,140,60' : '255,210,110', size: rand(6, 11) });
+      if (k >= 1) f.dead = true;
+    }
+    srcEach(null);
+    S.zyFws = S.zyFws.filter(f => !f.dead);
+  }
+}
+// 风助火势（技能）：扇形里着火的敌人把火引到身边（先收齐再引，near 不嵌套）
+function zyGustSpread(lit, L) {
+  for (const o of lit.slice(0, 12)) {
+    const bb = o.burnBase || L.dmg * 0.3, until = o.burnT;
+    near(o.x, o.y, L.spread + 48, n => {
+      if (n === o || n.dead || n.building || dist2(o.x, o.y, n.x, n.y) > (L.spread + n.r) ** 2) return;
+      if (!(n.burnT > S.t)) { n.burnBase = bb; n.burnTick = S.t + 0.5; } else n.burnBase = Math.max(n.burnBase || 0, bb);
+      n.burnT = Math.max(n.burnT || 0, until);
+      hitEnemy(n, L.dmg * L.spreadK, { quiet: true, noEl: true, color: '#ff9a4a' });
+    });
+    if (onView(o.x, o.y, 40)) embers(o.x, o.y - o.r, 5, '255,140,60', L.spread, 40, 7, 0.5);
+  }
+}
+// 灰飞烟灭（物品）：打中着火的敌人时有几率把它身上剩下的灼烧一下子烧完（下一帧结算，免得在 hitEnemy 里套 hitEnemy）
+function zyAsh(e) {
+  const A = D.passives.huifei.ash;
+  if (S.t < (e.ashT || 0)) return;
+  e.ashT = S.t + A.cd;
+  later(0, () => {
+    if (e.dead || !(e.burnT > S.t) || !e.burnBase) return;
+    const left = (e.burnT - S.t) * e.burnBase * A.k;
+    e.burnT = S.t;
+    hitEnemy(e, left, { quiet: true, noEl: true, noCrit: true, ash: true, color: '#ffb060', src: 'p:huifei' });
+    if (onView(e.x, e.y, 40)) { explosion(e.x, e.y - e.r, e.r * 1.2, false); if (e.boss || S.t - (S.ashMsgT || -9) > 1.5) { S.ashMsgT = S.t; addNumber(e.x, e.y - e.r * 2.6, '灰飞烟灭', '#ffb060', 15); } }
+  });
+}
+// —— 画 ——
+// 一道火旋风：底下一团火光，往上一圈圈火环越转越大
+function drawFireWhirl(x, y, R, t, a, rgb) {
+  if (a <= 0) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  FX.glow(ctx, x, y - R * 0.3, R * 1.6, rgb || '255,110,40', 0.55 * a);
+  FX.glow(ctx, x, y - R * 1.3, R * 1.2, '255,170,80', 0.35 * a); // 火柱
+  for (let k = 0; k < 8; k++) {
+    const yy = y - k * R * 0.32, rr = R * (0.36 + k * 0.15), ph = t * 9 + k * 0.9;
+    ctx.strokeStyle = `rgba(255,${150 + k * 12},${50 + k * 12},${((0.85 - k * 0.06) * a).toFixed(3)})`; ctx.lineWidth = Math.max(2.5, 9 - k * 0.8);
+    ctx.beginPath(); ctx.ellipse(x + Math.sin(t * 4 + k) * k * 3, yy, rr, rr * 0.32, 0, ph % TAU, ph % TAU + 4.4); ctx.stroke();
+  }
+  ctx.restore();
+}
+// 火船：有图（sprites/huochuan.png）用图，没有就画一条满载薪草、烧着的走舸；船头朝开的方向
+function drawZyShip(e) {
+  const fx = e.fx || 1, bob = Math.sin(S.t * 3 + e.id) * 2, art = window.Assets.get('sprite:huochuan'), x = e.x, y = e.y + bob;
+  ctx.save(); ctx.globalAlpha = 0.35; ctx.fillStyle = '#0a1a24'; ctx.beginPath(); ctx.ellipse(x, e.y + 10, 40, 10, 0, 0, TAU); ctx.fill(); ctx.restore(); // 水上的影子
+  if (art) {
+    const w = e.def.artW || 112, h = w * art.height / art.width; // 按宽画：船身又长又扁，并排的船隔 laneGap（130）不会叠
+    ctx.save(); ctx.translate(x, y); ctx.scale(fx, 1); ctx.drawImage(art, -w / 2, -h * 0.82, w, h); ctx.restore();
+  } else {
+    ctx.save(); ctx.translate(x, y); ctx.scale(fx, 1);
+    ctx.fillStyle = '#5a3418'; ctx.strokeStyle = '#24120a'; ctx.lineWidth = 2; // 船身
+    ctx.beginPath(); ctx.moveTo(-38, -8); ctx.lineTo(28, -8); ctx.quadraticCurveTo(42, -10, 44, -20); ctx.quadraticCurveTo(46, 2, 22, 10); ctx.lineTo(-30, 10); ctx.quadraticCurveTo(-42, 4, -38, -8); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#8a5a2a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-34, 0); ctx.lineTo(30, 0); ctx.stroke();
+    ctx.fillStyle = '#9a7a2a'; ctx.beginPath(); ctx.ellipse(-4, -15, 27, 10, 0, 0, TAU); ctx.fill(); // 薪草
+    ctx.strokeStyle = '#6a5018'; ctx.lineWidth = 1; for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(-4 + i * 7, -24); ctx.lineTo(-4 + i * 7 + 3, -7); ctx.stroke(); }
+    ctx.restore();
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; // 火
+    FX.glow(ctx, x, y - 26, 50, '255,120,40', 0.5);
+    for (let i = 0; i < 4; i++) {
+      const fx0 = x + (i - 1.5) * 13 * fx, f = 0.5 + 0.5 * Math.sin(S.t * 14 + i * 2.1 + e.id), h = 26 + f * 22;
+      ctx.fillStyle = `rgba(255,${130 + (f * 90 | 0)},50,0.75)`;
+      ctx.beginPath(); ctx.moveTo(fx0 - 8, y - 18); ctx.quadraticCurveTo(fx0 - 6 + f * 4, y - 18 - h * 0.6, fx0 + Math.sin(S.t * 9 + i) * 4, y - 18 - h); ctx.quadraticCurveTo(fx0 + 6, y - 18 - h * 0.5, fx0 + 8, y - 18); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+  if (e.hp < e.maxHp) { // 血条：打到一半就看得出快爆了
+    const k = Math.max(0, e.hp / e.maxHp);
+    const by = y - (art ? (e.def.artW || 112) * art.height / art.width * 0.82 + 8 : 62); // 有图时贴着图的上沿
+    ctx.fillStyle = 'rgba(20,10,6,0.8)'; ctx.fillRect(x - 24, by, 48, 5);
+    ctx.fillStyle = '#ff9a4a'; ctx.fillRect(x - 24, by, 48 * k, 5);
+  }
+}
+// 地面一层：江心沙洲、火墙、铁索、你的火浪
+function drawZyUnder() {
+  const T = S.zyTf;
+  if (T && (T.ph === 'lead' || T.ph === 'fire' || T.ph === 'gap' || T.ph === 'dive')) {
+    const hw = W / 2 / ZOOM + 60, hh = H / 2 / ZOOM + 60, red = T.ph === 'dive', dk = red ? 1 - Math.max(0, T.left) / T.u.dive : 0;
+    if (T.fire > 0.01) { // 翼影外：天火烧着的地（暗红一层，一闪一闪）
+      ctx.save(); ctx.beginPath(); ctx.rect(S.camX - hw, S.camY - hh, hw * 2, hh * 2); zyBirdPath(T.x, T.y, T.a, T.k); ctx.clip('evenodd');
+      ctx.fillStyle = `rgba(190,45,15,${((0.2 + 0.06 * Math.sin(S.t * 9)) * T.fire).toFixed(3)})`; ctx.fillRect(S.camX - hw, S.camY - hh, hw * 2, hh * 2);
+      ctx.restore();
+    }
+    ctx.save(); ctx.globalAlpha = T.al; ctx.beginPath(); zyBirdPath(T.x, T.y, T.a, T.k);
+    ctx.fillStyle = red ? `rgba(130,18,8,${(0.3 + 0.35 * dk).toFixed(3)})` : 'rgba(12,24,46,0.55)'; ctx.fill();
+    ctx.lineJoin = 'round'; ctx.lineWidth = red ? 4 : 3;
+    ctx.strokeStyle = red ? `rgba(255,90,50,${(0.6 + 0.4 * Math.sin(S.t * (10 + dk * 14))).toFixed(3)})` : `rgba(150,215,255,${(0.6 + 0.25 * Math.sin(S.t * 5)).toFixed(3)})`; ctx.stroke();
+    ctx.restore();
+  }
+  const Wl = S.zyWall;
+  if (Wl) {
+    const c = Math.cos(Wl.a), s = Math.sin(Wl.a), ia = Math.min(1, (S.t - Wl.born) / 0.3);
+    for (const o of Wl.isles) { // 沙洲（先亮出来）
+      ctx.save(); ctx.translate(o.x, o.y); ctx.scale(1, 0.62);
+      ctx.globalAlpha = 0.9 * ia; ctx.fillStyle = '#b89c62'; ctx.beginPath(); ctx.arc(0, 0, Wl.R, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#dcc690'; ctx.beginPath(); ctx.arc(-Wl.R * 0.12, -Wl.R * 0.1, Wl.R * 0.74, 0, TAU); ctx.fill();
+      ctx.globalAlpha = (0.55 + 0.4 * Math.sin(S.t * 8)) * ia; ctx.strokeStyle = '#bff0ff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, 0, Wl.R, 0, TAU); ctx.stroke();
+      ctx.restore();
+    }
+    if (!Wl.go) { // 预警：你脚下一串箭头指着火墙推来的方向
+      const p = S.player, pa = 0.5 + 0.4 * Math.sin(S.t * 10);
+      ctx.save(); ctx.strokeStyle = `rgba(255,90,50,${pa.toFixed(3)})`; ctx.lineWidth = 6; ctx.lineJoin = 'round';
+      for (let k = -2; k <= 2; k++) { const x = p.x + c * k * 90, y = p.y + s * k * 90; ctx.beginPath(); ctx.moveTo(x - c * 18 - s * 22, y - s * 18 + c * 22); ctx.lineTo(x + c * 10, y + s * 10); ctx.lineTo(x - c * 18 + s * 22, y - s * 18 - c * 22); ctx.stroke(); }
+      ctx.restore();
+    } else if (Wl.d < Wl.maxD) {
+      const cx = Wl.sx + c * Wl.d, cy = Wl.sy + s * Wl.d, L = 2600;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(cx - 3000, cy - 3000, 6000, 6000); // 沙洲那里挖空：火过不去
+      for (const o of Wl.isles) { ctx.moveTo(o.x + Wl.R * 0.95, o.y); ctx.ellipse(o.x, o.y, Wl.R * 0.95, Wl.R * 0.95 * 0.62, 0, 0, TAU); }
+      ctx.clip('evenodd');
+      ctx.translate(cx, cy); ctx.rotate(Wl.a);
+      const g = ctx.createLinearGradient(-Wl.w * 1.1, 0, Wl.w * 0.6, 0);
+      g.addColorStop(0, 'rgba(60,20,10,0)'); g.addColorStop(0.3, 'rgba(150,40,15,0.55)'); g.addColorStop(0.6, 'rgba(240,110,40,0.85)'); g.addColorStop(0.85, 'rgba(255,210,130,0.9)'); g.addColorStop(1, 'rgba(255,200,120,0)');
+      ctx.fillStyle = g; ctx.fillRect(-Wl.w * 1.1, -L / 2, Wl.w * 1.7, L);
+      ctx.fillStyle = 'rgba(40,18,8,0.85)'; // 烧着的战船（船身的黑影）
+      for (let y = -L / 2 + ((S.t * 0) % 1); y < L / 2; y += 300) { ctx.beginPath(); ctx.ellipse(-Wl.w * 0.35, y, 22, 90, 0, 0, TAU); ctx.fill(); }
+      ctx.globalCompositeOperation = 'lighter'; // 火舌
+      for (let y = -L / 2; y < L / 2; y += 40) {
+        const f = Math.sin(S.t * 13 + y * 0.07) * 0.5 + 0.5, h = 34 + f * 46;
+        ctx.fillStyle = `rgba(255,${140 + (f * 80 | 0)},60,0.4)`;
+        ctx.beginPath(); ctx.moveTo(-Wl.w * 0.2, y - 22); ctx.quadraticCurveTo(h, y + Math.sin(S.t * 7 + y) * 8, -Wl.w * 0.2, y + 22); ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+  for (const c of S.zyChains) { // 铁索：烧红的铁链连着一对火船
+    const A = c.a, B = c.b, ya = A.y - 14, yb = B.y - 14;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(255,110,40,0.35)'; ctx.lineWidth = c.w * 0.8;
+    ctx.beginPath(); ctx.moveTo(A.x, ya); ctx.lineTo(B.x, yb); ctx.stroke(); ctx.restore();
+    ctx.save(); ctx.strokeStyle = '#2c2420'; ctx.lineWidth = 7; ctx.setLineDash([12, 6]); ctx.beginPath(); ctx.moveTo(A.x, ya); ctx.lineTo(B.x, yb); ctx.stroke();
+    ctx.strokeStyle = '#d06a30'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(A.x, ya); ctx.lineTo(B.x, yb); ctx.stroke(); ctx.restore();
+  }
+  for (const w of S.zyWhirls) if (w.t >= 0) { // 火旋风吸人的范围：地上一圈淡淡的虚线
+    ctx.save(); ctx.strokeStyle = 'rgba(255,140,70,0.3)'; ctx.lineWidth = 2; ctx.setLineDash([10, 10]); ctx.lineDashOffset = -S.t * 40;
+    ctx.beginPath(); ctx.ellipse(w.x, w.y, w.pullR, w.pullR * 0.62, 0, 0, TAU); ctx.stroke(); ctx.restore();
+  }
+  for (const w of S.zyWaves) { // 赤壁焚江剑的火浪：贴地一道弯弯的火
+    ctx.save(); ctx.translate(w.x, w.y); ctx.rotate(w.a); ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, w.w * 0.7);
+    g.addColorStop(0, 'rgba(255,230,160,0.9)'); g.addColorStop(0.5, 'rgba(255,130,50,0.6)'); g.addColorStop(1, 'rgba(255,80,30,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, w.w * 0.32, w.w * 0.62, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,220,150,0.85)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(-w.w * 0.3, 0, w.w * 0.55, -0.9, 0.9); ctx.stroke();
+    ctx.restore();
+  }
+}
+// 上面一层：火旋风（他的、你的）；他面前的琴；头上的字（顾曲第几音、周郎顾、既生瑜、箭疮迸裂）
+function drawZyOver() {
+  const T = S.zyTf;
+  if (T && T.fire > 0.01) { // 天火：一道道火线斜着落下来（顺着风），翼影里不落
+    const hw = W / 2 / ZOOM + 60, hh = H / 2 / ZOOM + 80, x0 = S.camX - hw, y0 = S.camY - hh, n = lateFx() ? 22 : 46, wx = Math.cos(T.a) * 0.35, fr = v => v - Math.floor(v);
+    ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, hw * 2, hh * 2); zyBirdPath(T.x, T.y, T.a, T.k); ctx.clip('evenodd');
+    ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    for (let i = 0; i < n; i++) {
+      const h1 = fr(Math.sin(i * 12.9898) * 43758.5453), h2 = fr(Math.sin(i * 78.233) * 12345.678), per = 0.55 + h2 * 0.35, ph = S.t / per + h1, cyc = Math.floor(ph), f = ph - cyc;
+      const x = x0 + fr(h1 * 7.13 + cyc * 0.618) * hw * 2, yL = y0 + (0.12 + fr(h2 * 3.7 + cyc * 0.37) * 0.88) * hh * 2;
+      if (f < 0.82) { const q = 1 - f / 0.82, y = yL - 340 * q, x2 = x - wx * 340 * q; ctx.strokeStyle = `rgba(255,${150 + (h1 * 80 | 0)},70,${(0.7 * T.fire).toFixed(3)})`; ctx.lineWidth = 3 + h2 * 2.5; ctx.beginPath(); ctx.moveTo(x2 - wx * 70, y - 70); ctx.lineTo(x2, y); ctx.stroke(); }
+      else { const k = (f - 0.82) / 0.18, r = 10 + k * 24; ctx.fillStyle = `rgba(255,140,60,${(0.55 * (1 - k) * T.fire).toFixed(3)})`; ctx.beginPath(); ctx.ellipse(x, yL, r, r * 0.45, 0, 0, TAU); ctx.fill(); }
+    }
+    ctx.restore();
+  }
+  if (T && T.boomT && S.t - T.boomT < 0.6) { // 投火落下：鸟形的一团火
+    const k = (S.t - T.boomT) / 0.6;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.beginPath(); zyBirdPath(T.x, T.y, T.a, T.k * (1 + k * 0.2));
+    ctx.fillStyle = `rgba(255,160,70,${(0.75 * (1 - k)).toFixed(3)})`; ctx.fill(); ctx.restore();
+  }
+  for (const f of S.zyFeathers) if (f.t < f.dur) { // 火羽：划一道弧飞出去
+    const k = f.t / f.dur, x = f.x0 + (f.x1 - f.x0) * k, y = f.y0 + (f.y1 - f.y0) * k - Math.sin(k * Math.PI) * 70, k2 = Math.max(0, k - 0.12);
+    const xb = f.x0 + (f.x1 - f.x0) * k2, yb = f.y0 + (f.y1 - f.y0) * k2 - Math.sin(k2 * Math.PI) * 70;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(255,120,40,0.7)'; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(xb, yb); ctx.lineTo(x, y); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,235,170,0.9)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(xb, yb); ctx.lineTo(x, y); ctx.stroke(); ctx.restore();
+  }
+  for (const w of S.zyWhirls) if (w.t >= 0) drawFireWhirl(w.x, w.y, w.R, S.t + w.ph, Math.min(1, w.t / 0.3, (w.life - w.t) / 0.4));
+  for (const f of S.zyFws) drawFireWhirl(f.x, f.y, f.R, S.t * 1.3 + f.a0, Math.min(1, f.t / 0.2, (f.dur - f.t) / 0.3 + 0.15), '255,150,70');
+  const e = zyOf();
+  if (!e) return;
+  if (e.zyQin) { // 焦尾琴：横在他身前
+    ctx.save(); ctx.translate(e.x, e.y + 6);
+    ctx.fillStyle = '#4a2a16'; ctx.strokeStyle = '#1e100a'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-44, -4); ctx.quadraticCurveTo(-46, 6, -38, 8); ctx.lineTo(40, 8); ctx.quadraticCurveTo(46, 4, 44, -6); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,230,180,0.85)'; ctx.lineWidth = 1;
+    for (let i = 0; i < 7; i++) { const yy = -3 + i * 1.6, v = Math.sin(S.t * 40 + i) * 0.8; ctx.beginPath(); ctx.moveTo(-36, yy); ctx.quadraticCurveTo(0, yy + v, 36, yy); ctx.stroke(); }
+    ctx.fillStyle = '#1e100a'; ctx.fillRect(34, -6, 8, 13); // 焦尾
+    ctx.restore();
+  }
+  let t = '', col = '#ffd8b0';
+  const U = e.ult;
+  if (e.zyJs === 'rage') { t = `既生瑜，何生亮 · 打不死 · ${Math.max(0, e.zyJsT - S.t).toFixed(1)} 秒`; col = '#ffb090'; }
+  else if (e.zyJs === 'kneel') { t = `箭疮迸裂 · 受伤 +${Math.round(ZY.jisheng.kneelVuln * 100)}% · ${Math.max(0, e.zyJsT - S.t).toFixed(1)} 秒`; col = '#ffe0a0'; }
+  else if (e.zyGuT > S.t) { t = `周郎顾 · 受伤 +${Math.round(ZY.gu.vuln * 100)}% · ${(e.zyGuT - S.t).toFixed(1)} 秒`; col = '#ffe08a'; }
+  else if (U && U.u.type === 'zyMelody' && U.phase >= 1) t = `顾曲 · 第 ${Math.min(U.k, U.u.notes)}/${U.u.notes} 音 · 一下都别挨`;
+  else if (T && T.boss === e) { const nn = T.u.passes + (e.enraged ? 1 : 0); t = T.ph === 'rise' ? '朱雀天火' : T.ph === 'dive' || T.ph === 'land' ? '朱雀投火' : `朱雀天火 · 第 ${Math.min(T.n + 1, nn)}/${nn} 巡 · 躲进翼影`; col = '#ffc890'; }
+  else if (e.zyTfSpentT > S.t) { t = `力竭 · 受伤 +${Math.round((e.zyTfVuln || 0) * 100)}% · ${(e.zyTfSpentT - S.t).toFixed(1)} 秒`; col = '#ffe0a0'; }
+  if (!t) return;
+  ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.font = `900 17px ${FONT}`; ctx.lineWidth = 4; ctx.strokeStyle = '#15120d'; ctx.fillStyle = col;
+  const y = (e.topY || e.y - 80) - 40;
+  ctx.strokeText(t, e.x, y); ctx.fillText(t, e.x, y);
+}
+// 屏幕一层：风痕（狂风时又密又快）、右边的风旗（快转向时摇、虚线箭头指新风向）
+function drawZyScreen() {
+  const T = S.zyTf;
+  if (T && !T.boss.dead) drawZySky(T);
+  const w = S.zyWind;
+  if (!w || !zyOf()) return;
+  const G = !!S.zyGale, n = G ? 34 : 14, Dg = Math.hypot(W, H) + 200;
+  ctx.save(); ctx.translate(W / 2, H / 2); ctx.rotate(w.a);
+  ctx.strokeStyle = G ? 'rgba(255,225,190,0.3)' : 'rgba(255,240,220,0.16)'; ctx.lineWidth = G ? 2.5 : 1.5; ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const sp = (G ? 950 : 380) * (0.75 + (i * 37 % 10) / 20), x = ((i * 211.7 + S.t * sp) % Dg) - Dg / 2, y = ((i * 97.3 * 7) % Dg) - Dg / 2, l = G ? 100 : 50;
+    ctx.moveTo(x, y); ctx.lineTo(x + l, y);
+  }
+  ctx.stroke(); ctx.restore();
+  const warn = w.toA !== null, bx = W - 56, by = Math.round(H * 0.34), sh = warn ? Math.sin(S.t * 30) * 3 : 0;
+  ctx.save(); ctx.translate(bx + sh, by);
+  ctx.fillStyle = 'rgba(20,14,10,0.72)'; ctx.strokeStyle = warn ? '#ff9a5a' : '#e8c070'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.arc(0, 0, 32, 0, TAU); ctx.fill(); ctx.stroke();
+  const arrow = (a, dash, colr) => {
+    ctx.save(); ctx.rotate(a); ctx.strokeStyle = colr; ctx.fillStyle = colr; ctx.lineWidth = 4; if (dash) ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.moveTo(-20, 0); ctx.lineTo(14, 0); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(10, -8); ctx.lineTo(10, 8); ctx.closePath(); ctx.fill(); ctx.restore();
+  };
+  if (warn) arrow(w.toA, true, 'rgba(255,150,90,0.8)');
+  arrow(w.a, false, '#ffe2a8');
+  ctx.textAlign = 'center'; ctx.font = `900 14px ${FONT}`; ctx.lineWidth = 3; ctx.strokeStyle = '#15120d'; ctx.fillStyle = warn ? '#ffb080' : '#ffe2a8';
+  const lb = warn ? '风向将转' : zyWindName(w.a) + (G ? ' · 狂风' : '');
+  ctx.strokeText(lb, 0, 50); ctx.fillText(lb, 0, 50);
+  ctx.restore();
+}
+
+// 朱雀天火：四周压成暗红的天色；天上一只半透明的火焰朱雀（有图用 fx/zhuque.png，没有就画鸟形剪影），在地上翼影的正上方，投火时扑下来
+function drawZySky(T) {
+  const e = T.boss, age = S.t - T.born, endK = T.ph === 'land' ? Math.max(0, T.left / 0.45) : 1, k0 = Math.min(1, age / 0.6) * endK;
+  const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.hypot(W, H) * 0.62);
+  g.addColorStop(0, 'rgba(90,14,4,0)'); g.addColorStop(1, `rgba(90,14,4,${(0.6 * k0).toFixed(3)})`);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  if (T.ph === 'land') return; // 已经扑下来了
+  // 翼下那几巡它飞得高（在翼影上方很远、很淡，不挡地上的翼影）；升天时在他头顶展开，投火时扑下来落到红影上
+  let wx, wy, up, al, k = T.k, flap = 0.9 + 0.1 * Math.sin(S.t * 2.6);
+  if (T.ph === 'rise') { wx = e.x; wy = e.y; up = 150 + (e.leapH || 0); al = 0.8 * T.al; flap *= 0.25 + 0.75 * T.al; }
+  else if (T.ph === 'dive') { const dk = 1 - Math.max(0, T.left) / T.u.dive; wx = T.x; wy = T.y; up = 340 * (1 - dk * dk); al = 0.45 + 0.35 * dk; k = T.k * (1.25 - 0.2 * dk); }
+  else { wx = T.x; wy = T.y; up = 340; al = 0.32 * T.al; k = T.k * 1.25; }
+  const sx = W / 2 + (wx - S.camX) * ZOOM, sy = H / 2 + (wy - S.camY) * ZOOM - up * ZOOM, kk = k * ZOOM;
+  const art = window.Assets.get('fx:zhuque');
+  ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, al)); ctx.globalCompositeOperation = 'lighter'; // 叠加着画：是火光，不是一块褐色的影子
+  if (art) { // 图（竖版 2:3）：头朝右、翅膀上下展开；按翼展对齐地上的翼影（ZY_BIRD 翼展约 700、头到尾约 460，中心在 u=-42）
+    const hh = 720 * kk, ww = hh * art.width / art.height;
+    ctx.translate(sx, sy); ctx.rotate(T.a); ctx.scale(1, flap); ctx.drawImage(art, -42 * kk - ww / 2, -hh / 2, ww, hh);
+  } else {
+    ctx.beginPath(); zyBirdPath(sx, sy, T.a, kk, flap);
+    const c = Math.cos(T.a), s = Math.sin(T.a), gr = ctx.createLinearGradient(sx - s * 330 * kk, sy + c * 330 * kk, sx + s * 330 * kk, sy - c * 330 * kk);
+    gr.addColorStop(0, 'rgba(255,190,70,0.42)'); gr.addColorStop(0.5, 'rgba(255,70,30,0.38)'); gr.addColorStop(1, 'rgba(255,190,70,0.42)');
+    ctx.fillStyle = gr; ctx.fill();
+    ctx.lineJoin = 'round'; ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(255,215,120,0.9)'; ctx.stroke();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,225,150,0.6)'; ctx.beginPath(); // 羽脉：从翅根拉到后缘
+    for (const sg of [1, -1]) for (let i = 1; i <= 6; i++) {
+      const v = (44 + 286 * i / 6) * sg * flap, u0 = 20, u1 = 50 - 0.28 * Math.abs(v) - (200 - 110 * Math.abs(v) / 330) + 8;
+      ctx.moveTo(sx + (u0 * c - 34 * sg * s) * kk, sy + (u0 * s + 34 * sg * c) * kk); ctx.lineTo(sx + (u1 * c - v * s) * kk, sy + (u1 * s + v * c) * kk);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 // ============ 广宗魔坛：魔张角 ============
 // 80 级后正东升起广宗魔坛（黄符引雷、坛边疫气让你回血减半）；攻破后魔张角破棺而出，打完 again 秒后再起、一轮比一轮强。
 // 信众（data.js 的 xinzhong）：身边的黄巾兵越多，他受到的伤害越少；金线把那些兵和他连着（见 mojiaoTick、drawFaith）。
@@ -13310,6 +14078,14 @@ function castSmj() {
       fxTex('ring', p.x, p.y, { w: L.r * 2, h: L.r * 2, rgb, flat: 0.55, under: true, life: 0.45, grow: 0.2, core: 0.4 });
       addNumber(p.x, p.y - 50, n ? `天下归心 · ${n} 人` : '天下归心', '#ffe08a', 22);
       S.shake = Math.max(S.shake, 6); sfx('level');
+      break;
+    }
+    case 'chibifeng': { // 赤壁东风（神周瑜）：几道火旋风从你身边卷出，绕着你一圈圈往外旋（S.zyFws，见 updateZyFx）
+      const th = rand(0, TAU), dir = Math.random() < 0.5 ? 1 : -1;
+      for (let i = 0; i < L.n; i++) S.zyFws.push({ t: 0, dur: L.dur, a0: th + i * TAU / L.n, dir, spin: L.spin, r0: L.r0, r1: L.r1 * p.areaMul, R: L.whirlR, dmg: L.dmg, hitCd: L.hitCd, root: L.root, hits: new Map(), rooted: new Set(), x: p.x, y: p.y, rgb });
+      fxTex('ring', p.x, p.y, { w: L.r1 * 2, h: L.r1 * 2, rgb, flat: 0.55, under: true, life: 0.5, grow: 0.2, core: 0.4 });
+      addNumber(p.x, p.y - 50, '赤壁东风', '#ffb080', 22);
+      S.shake = Math.max(S.shake, 6); punch(0.4); sfx('boss');
       break;
     }
     case 'jinma': { // 锦马千骑（神马超）：几列西凉铁骑英灵以你为中心绕圈冲杀（S.riders 带 turn），撞到的敌人受伤、被往两边撞开；名将、精英定住
@@ -14526,6 +15302,7 @@ function updateBoss(e, dt) {
   if (g.guicai && guojiaTick(e, dt)) return; // 神郭嘉：天妒掉血、化鬼等锦囊
   if (g.weiwu && caoTick(e, dt)) return; // 神曹操：奸雄层数、割发时等曹兵护驾
   if (g.xiliang && maTick(e, dt)) return; // 神马超：一直骑马、勒马；败走西凉时绕着你逃
+  if (g.dongfeng && zyTick(e, dt)) return; // 神周瑜：既生瑜冲杀、箭疮跪地、周郎顾时停住
   if (g.mojiao && mojiaoTick(e, dt)) return; // 魔张角：数身边的信众
   if (g.xuetong && moxiaTick(e, dt)) return; // 魔夏侯惇：血瞳的朝向；啖睛化魔时等血瞳
   if (g.mozhen && mozhenTick(e, dt)) return; // 魔甄姬：凌波魔迹；化蛇以后整条大蛇自己走（serpentTick）
@@ -14738,7 +15515,7 @@ function startBossAttack(e) {
     const m = g.meteor, n = m.count + (e.enraged ? 3 : 0), spread = 160 * (g.aoe || 1);
     for (let i = 0; i < n; i++) {
       const ox = i ? rand(-spread, spread) : 0, oy = i ? rand(-spread, spread) : 0;
-      S.hazards.push({ x: p.x + ox, y: p.y + oy, r: m.radius, t: m.delay + i * 0.08, max: m.delay + i * 0.08, dmg: m.dmg * e.dmg / g.dmg, rgb: m.rgb, bolt: m.bolt, petal: m.petal, ice: m.ice, page: m.page, water: m.water, kite: m.kite, wisp: m.wisp, ink: m.ink });
+      S.hazards.push({ x: p.x + ox, y: p.y + oy, r: m.radius, t: m.delay + i * 0.08, max: m.delay + i * 0.08, dmg: m.dmg * e.dmg / g.dmg, rgb: m.rgb, bolt: m.bolt, petal: m.petal, ice: m.ice, page: m.page, water: m.water, kite: m.kite, wisp: m.wisp, ink: m.ink, burn: m.burn, burnT: m.burnT, burnDmg: m.burnK && m.dmg * e.dmg / g.dmg * m.burnK, zyDrift: m.drift }); // burn：落地留一团火（神周瑜的火雨，drift：顺风飘）
     }
     e.state = 'recover'; e.stateT = 0.6;
   }
@@ -14778,6 +15555,7 @@ function updateEnemies(dt) {
       }
       if (e.def.dragonTrail) recordTrail(e, e.x, e.y - e.r * 1.1, e.state === 'charge' || !!(e.ult && /Dash$/.test(e.ult.u.type) && e.ult.phase === 2), 22, 22);
     }
+    else if (e.zyShip && zyShipMove(e, dt)) { /* 神周瑜的火船：顺风开、撞你一下（zyShipMove） */ }
     else if (e.maEsc && maEscMove(e, dt)) { /* 神马超的亲卫铁骑：跟着他排雁形阵，他冲锋时整队一起冲（maEscMove） */ }
     else {
       const d0 = Math.hypot(p.x - e.x, p.y - e.y) || 1;
@@ -15253,7 +16031,7 @@ function updateProjectiles(dt) {
         fxTex('burst', h.x, h.y - h.r * 0.2, { w: h.r * 2.4, h: h.r * 2.4, rgb: h.rgb || '255,140,60', life: 0.3, grow: 1.4, rot: rand(0, TAU) });
         if (fire) fxTex('flame', h.x, h.y - h.r * 0.9, { w: h.r * 1.5, h: h.r * 3, life: 0.6, grow: 1.15 });
       }
-      if (h.burn) S.ezones.push({ x: h.x, y: h.y, r: h.r * 0.75, life: h.burnT || 3.5, max: h.burnT || 3.5, dmg: h.burnDmg || h.dmg * 0.2, tick: 0.45, tt: 0, rgb: '255,110,40' }); // 铁索连环：落点留下大火（黄月英的火油罐：烧得短）
+      if (h.burn) S.ezones.push({ x: h.x, y: h.y, r: h.r * 0.75, life: h.burnT || 3.5, max: h.burnT || 3.5, dmg: h.burnDmg || h.dmg * 0.2, tick: 0.45, tt: 0, rgb: '255,110,40', zyDrift: h.zyDrift }); // 铁索连环：落点留下大火（黄月英的火油罐：烧得短）
       h.dead = true;
     }
   }
@@ -15309,6 +16087,7 @@ function updateProjectiles(dt) {
 
   for (const z of S.ezones) { // 敌方火焰地带（赤兔踏过的火）
     z.life -= dt; z.tt -= dt;
+    if (z.zyDrift && S.zyWind) { const a = S.zyWind.a, v = ZY.wind.drift * (S.zyGale ? 2 : 1); z.x += Math.cos(a) * v * dt; z.y += Math.sin(a) * v * dt; } // 神周瑜的火：顺风飘（狂风时飘得更快）
     if (z.poison) { if (Math.random() < 0.12) fxp({ type: 'spark', x: z.x + rand(-z.r, z.r) * 0.6, y: z.y + rand(-z.r, z.r) * 0.4, vx: 0, vy: rand(-40, -20), drag: 1, life: 0.6, rgb: '150,230,110', size: rand(3, 5) }); } // 毒泉冒泡
     else if (z.ice) { if (Math.random() < 0.08) fxp({ type: 'snow', x: z.x + rand(-z.r, z.r) * 0.6, y: z.y + rand(-z.r, z.r) * 0.4, vx: 0, vy: rand(-25, -10), drag: 1, life: 0.6, size: rand(3, 5), rot: rand(0, TAU), spin: 2 }); }
     else if (Math.random() < 0.35) fxp({ type: 'ember', x: z.x + rand(-z.r, z.r) * 0.6, y: z.y + rand(-z.r, z.r) * 0.4, vx: rand(-10, 10), vy: rand(-60, -30), drag: 1, life: 0.45, rgb: Math.random() < 0.5 ? '255,120,40' : '255,190,80', size: rand(5, 9) });
@@ -15676,6 +16455,15 @@ function castShenbing(sb) {
       const R = def.ringR * p.areaMul, cx = p.x, cy = p.y;
       S.lmRobes.push({ x: cx, y: cy, n: def.n, ringR: R, born: S.t, until: S.t + 0.75, spin: rand(0, TAU) });
       later(0.42, () => { hitCircle(cx, cy, R, dmg, def.kb); fxTex('ring', cx, cy, { w: R * 1.6, h: R * 1.6, rgb, life: 0.35, grow: 1.4, core: 0.5, flat: 0.6 }); sfx('slam'); });
+      break;
+    }
+    case 'fireWave': { // 赤壁焚江剑（神周瑜）：朝敌群挥出贴地火浪（穿透），走过的地上烧几秒；每第 third 剑变成扇形三道（见 updateZyFx）
+      sb.zyN = (sb.zyN || 0) + 1;
+      const fan = sb.zyN % def.third === 0 ? [-def.fan, 0, def.fan] : [0];
+      for (const da of fan) S.zyWaves.push({ x: p.x, y: p.y, a: a + da, speed: def.speed, left: def.len * p.areaMul, w: def.w * Math.sqrt(p.areaMul), dmg, strip: 0, stripT: def.strip, stripK: def.stripK, hitSet: new Set() });
+      fxTex('slash', p.x + Math.cos(a) * 50, p.y - 14 + Math.sin(a) * 50, { w: 170, h: 90, rot: a + Math.PI / 2, rgb, life: 0.25, grow: 1.2, core: 0.7 });
+      if (fan.length > 1) addNumber(p.x, p.y - 50, '火烧赤壁', '#ffb080', 18);
+      sfx('swing');
       break;
     }
     case 'inkTiger': { // 绣虎笔：写一个斗大的「虎」，化成墨虎朝敌群扑出去（见 updateCZ）
@@ -18024,7 +18812,7 @@ function updateHud() {
     $('bosstitle').textContent = boss.def.title;
     $('bossfill').style.width = Math.max(0, boss.hp / boss.maxHp * 100).toFixed(1) + '%';
     $('bossshield').style.width = (boss.shieldMax ? Math.max(0, boss.shield / boss.shieldMax * 100) : 0).toFixed(1) + '%';
-    $('bossname').textContent = boss.def.name + (boss.def.el ? ` · ${D.elements[boss.def.el].icon}` : '') + (boss.vanish ? (boss.def.wusheng ? ' · 温酒斩 · 隐去身形' : boss.gid === 'zhangliao' ? ' · 辽来辽来 · 隐去身形' : boss.def.xiliang ? (boss.ult && boss.ult.u.type === 'sevenCharge' ? ' · 跃上半空' : boss.ult && boss.ult.u.type === 'giantCharge' ? ' · 锦马破军 · 天将法相' : ' · 挑灯夜战 · 隐入黑暗') : ' · 藏身疑冢') : boss.flee ? ' · 败走西凉' : boss.rangxing ? ' · 七星禳星' : boss.tunjing ? ' · 啖睛化魔 · 打碎血瞳' : boss.chan ? ' · 青囊回春' : boss.weakT > S.t ? ' · 元气大伤' : boss.vulnT > S.t ? ' · 破甲' : boss.enraged ? ' · 暴怒' : '') + (boss.furySaid ? ' · 狂暴' : '') + (boss.dr ? ` · 减伤 ${Math.round(boss.dr * 100)}%` : '') + (boss.xinzhong ? ` · 信众 -${Math.round(boss.xinzhong * 100)}%` : '') + (boss.def.wolong && !boss.rangxing ? ` · 你在${guardGate(boss)}门（伤害 ×${guardMul(boss)}）` : '');
+    $('bossname').textContent = boss.def.name + (boss.def.el ? ` · ${D.elements[boss.def.el].icon}` : '') + (boss.vanish ? (boss.def.wusheng ? ' · 温酒斩 · 隐去身形' : boss.gid === 'zhangliao' ? ' · 辽来辽来 · 隐去身形' : boss.def.xiliang ? (boss.ult && boss.ult.u.type === 'sevenCharge' ? ' · 跃上半空' : boss.ult && boss.ult.u.type === 'giantCharge' ? ' · 锦马破军 · 天将法相' : ' · 挑灯夜战 · 隐入黑暗') : ' · 藏身疑冢') : boss.flee ? ' · 败走西凉' : boss.zyJs === 'rage' ? ' · 既生瑜 · 打不死' : boss.zyJs === 'kneel' ? ' · 箭疮迸裂' : boss.zyGuT > S.t ? ' · 周郎顾' : boss.rangxing ? ' · 七星禳星' : boss.tunjing ? ' · 啖睛化魔 · 打碎血瞳' : boss.chan ? ' · 青囊回春' : boss.weakT > S.t ? ' · 元气大伤' : boss.vulnT > S.t ? ' · 破甲' : boss.enraged ? ' · 暴怒' : '') + (boss.furySaid ? ' · 狂暴' : '') + (boss.dr ? ` · 减伤 ${Math.round(boss.dr * 100)}%` : '') + (boss.xinzhong ? ` · 信众 -${Math.round(boss.xinzhong * 100)}%` : '') + (boss.def.wolong && !boss.rangxing ? ` · 你在${guardGate(boss)}门（伤害 ×${guardMul(boss)}）` : '');
     }
   }
   if (S.buildDirty && $('slots').offsetParent) { // 看得见时才排（要量每一格在第几行）
@@ -18303,7 +19091,7 @@ function snapshot() {
   return {
     v: 1, saved: Date.now(), origin: S.origin.id, t: S.t, kills: S.kills,
     ch: S.ch, chStart: S.chStart, chapterT: S.chapterT, nextBossOk: S.nextBossOk, evIdx: S.evIdx, draws: S.draws,
-    endless: S.endless, endlessStart: S.endlessStart, endlessT: S.endlessT, lastBoss: S.lastBoss, bossBag: S.bossBag, bossRound: S.bossRound, qiaoDone: !!S.qiaoDone, specialDone: S.specialDone, revived: !!S.revived, adGold: !!S.adGold, gateRound: S.gateRound || 0, gateAgainAt: S.gateAgainAt || 0, shenRound: S.shenRound || 0, shenAgainAt: S.shenAgainAt || 0, zhugeRound: S.zhugeRound || 0, zhugeAgainAt: S.zhugeAgainAt || 0, mowangRound: S.mowangRound || 0, mowangAgainAt: S.mowangAgainAt || 0, guanRound: S.guanRound || 0, guanAgainAt: S.guanAgainAt || 0, guojiaRound: S.guojiaRound || 0, guojiaAgainAt: S.guojiaAgainAt || 0, caoRound: S.caoRound || 0, caoAgainAt: S.caoAgainAt || 0, jiaoRound: S.jiaoRound || 0, jiaoAgainAt: S.jiaoAgainAt || 0, moxiaRound: S.moxiaRound || 0, moxiaAgainAt: S.moxiaAgainAt || 0, mozhenRound: S.mozhenRound || 0, mozhenAgainAt: S.mozhenAgainAt || 0, maRound: S.maRound || 0, maAgainAt: S.maAgainAt || 0,
+    endless: S.endless, endlessStart: S.endlessStart, endlessT: S.endlessT, lastBoss: S.lastBoss, bossBag: S.bossBag, bossRound: S.bossRound, qiaoDone: !!S.qiaoDone, specialDone: S.specialDone, revived: !!S.revived, adGold: !!S.adGold, gateRound: S.gateRound || 0, gateAgainAt: S.gateAgainAt || 0, shenRound: S.shenRound || 0, shenAgainAt: S.shenAgainAt || 0, zhugeRound: S.zhugeRound || 0, zhugeAgainAt: S.zhugeAgainAt || 0, mowangRound: S.mowangRound || 0, mowangAgainAt: S.mowangAgainAt || 0, guanRound: S.guanRound || 0, guanAgainAt: S.guanAgainAt || 0, guojiaRound: S.guojiaRound || 0, guojiaAgainAt: S.guojiaAgainAt || 0, caoRound: S.caoRound || 0, caoAgainAt: S.caoAgainAt || 0, jiaoRound: S.jiaoRound || 0, jiaoAgainAt: S.jiaoAgainAt || 0, moxiaRound: S.moxiaRound || 0, moxiaAgainAt: S.moxiaAgainAt || 0, mozhenRound: S.mozhenRound || 0, mozhenAgainAt: S.mozhenAgainAt || 0, maRound: S.maRound || 0, maAgainAt: S.maAgainAt || 0, zyRound: S.zyRound || 0, zyAgainAt: S.zyAgainAt || 0,
     achKills: S.achKills || 0, achBuilt: S.achBuilt || [], revivedAt: S.revivedAt, jxKills: S.jxKills || 0,
     player: { level: p.level, xp: p.xp, hp: p.hp },
     weapons: S.weapons.map(w => ({ id: w.id, lv: w.lv })), skills: S.skills.map(s => ({ id: s.id, lv: s.lv })),
@@ -18349,7 +19137,7 @@ function continueRun() {
   newState(r.origin);
   const p = S.player;
   for (const k of ['t', 'kills', 'ch', 'chStart', 'chapterT', 'nextBossOk', 'evIdx', 'draws', 'endless', 'endlessStart', 'endlessT', 'lastBoss', 'bossBag', 'bossRound',
-    'passives', 'elements', 'bonus', 'blessings', 'allyPower', 'defeated', 'sbPity', 'goldRun', 'dmgBy', 'dmgT0', 'healBy', 'adRerolls', 'shibieT0', 'caiN', 'terrSeed', 'terrSeen', 'qy', 'qyNext', 'qyLast', 'qyWx', 'qyBook', 'qyCharm', 'startDmg', 'xpMul', 'forgeReady', 'pendingLevels', 'eliteT', 'buildingT', 'ultT', 'qiaoDone', 'specialDone', 'revived', 'adGold', 'gateRound', 'gateAgainAt', 'shenRound', 'shenAgainAt', 'zhugeRound', 'zhugeAgainAt', 'mowangRound', 'mowangAgainAt', 'guanRound', 'guanAgainAt', 'guojiaRound', 'guojiaAgainAt', 'caoRound', 'caoAgainAt', 'jiaoRound', 'jiaoAgainAt', 'moxiaRound', 'moxiaAgainAt', 'mozhenRound', 'mozhenAgainAt', 'maRound', 'maAgainAt', 'achKills', 'achBuilt', 'revivedAt', 'jxKills', 'noRank', 'shura', 'endlessPick', 'smiteT', 'dpsSaved', 'shuraGa', 'soulRun', 'fuseNo', 'fuseAsk', 'orders', 'orderT']) if (r[k] !== undefined) S[k] = r[k];
+    'passives', 'elements', 'bonus', 'blessings', 'allyPower', 'defeated', 'sbPity', 'goldRun', 'dmgBy', 'dmgT0', 'healBy', 'adRerolls', 'shibieT0', 'caiN', 'terrSeed', 'terrSeen', 'qy', 'qyNext', 'qyLast', 'qyWx', 'qyBook', 'qyCharm', 'startDmg', 'xpMul', 'forgeReady', 'pendingLevels', 'eliteT', 'buildingT', 'ultT', 'qiaoDone', 'specialDone', 'revived', 'adGold', 'gateRound', 'gateAgainAt', 'shenRound', 'shenAgainAt', 'zhugeRound', 'zhugeAgainAt', 'mowangRound', 'mowangAgainAt', 'guanRound', 'guanAgainAt', 'guojiaRound', 'guojiaAgainAt', 'caoRound', 'caoAgainAt', 'jiaoRound', 'jiaoAgainAt', 'moxiaRound', 'moxiaAgainAt', 'mozhenRound', 'mozhenAgainAt', 'maRound', 'maAgainAt', 'zyRound', 'zyAgainAt', 'achKills', 'achBuilt', 'revivedAt', 'jxKills', 'noRank', 'shura', 'endlessPick', 'smiteT', 'dpsSaved', 'shuraGa', 'soulRun', 'fuseNo', 'fuseAsk', 'orders', 'orderT']) if (r[k] !== undefined) S[k] = r[k];
   setShura(S.shura);
   S.weapons = r.weapons.map(w => ({ id: w.id, lv: w.lv, t: 0.3 }));
   S.skills = r.skills.map(s => ({ id: s.id, lv: s.lv, t: 1 }));
@@ -19749,6 +20537,7 @@ function drawEnemies() {
     if (e.def.kind === 'melee' || e.def.kind === 'ranged') { drawAlly(e); continue; }
     if (e.ai) { drawEliteUnit(e); continue; }
     const d = e.def, stunned = e.stunT > S.t;
+    if (d.ship) { drawZyShip(e); continue; } // 神周瑜的火船
     if (e.elite) { // 精英：脚下金色光圈，体型更大
       ctx.strokeStyle = 'rgba(207,163,74,0.85)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse(e.x, e.y + e.r * 0.6, e.r * 1.2, e.r * 0.45, 0, 0, TAU); ctx.stroke();
@@ -20066,6 +20855,11 @@ function drawProjectiles() {
       ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
       ctx.strokeStyle = '#fff4e0'; ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.moveTo(b.x - ux * b.r * 3.5, b.y - uy * b.r * 3.5); ctx.lineTo(b.x + ux * b.r, b.y + uy * b.r); ctx.stroke();
+      continue;
+    }
+    if (b.kind === 'zyNote') { // 神周瑜顾曲的音刃：赤金光晕里的一个音符
+      ctx.globalCompositeOperation = 'lighter'; FX.glow(ctx, b.x, b.y, b.r * 2.8, '255,150,70', 0.65); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+      drawNote(b.x, b.y, b.r * 1.5, '#fff0d0');
       continue;
     }
     if (b.kind === 'note') { // 蔡文姬的悲笳：蓝紫光晕里的一个音符
@@ -20408,6 +21202,7 @@ function drawScreen() {
   drawGuanScreen(); // 神关羽：温酒斩的灰画面、刀线、酒爵；玉泉显圣那一黑
   drawJiaoScreen(); // 魔张角：黄天、疫毒；张辽：辽来辽来的黑暗和红箭头
   drawMaScreen(); // 神马超：挑灯夜战的黑夜和火把；雪恨的血红
+  drawZyScreen(); // 神周瑜：风痕、风旗
   if (S.t < S.dimT) { const k = Math.min(1, (S.dimT - S.t) / 0.4, (S.t - S.dimT + 1.4) / 0.2); ctx.fillStyle = `rgba(0,0,0,${0.45 * k})`; ctx.fillRect(0, 0, W, H); } // 拔矢啖睛：冷箭射来时画面一暗
   if (S.t < S.demonT || S.inferno) { // 心魔缠身、无双·倾城的炼狱：屏幕边缘泛起紫黑 / 暗红
     const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.72);
@@ -20555,6 +21350,7 @@ function render(raw) {
   drawGuanUnder();
   drawJiaoUnder();
   drawMaUnder(); // 神马超：战袍替身、火把杆
+  drawZyUnder(); // 神周瑜：沙洲、火墙、铁索、你的火浪
   drawPickups();
   drawGhosts();
   drawEnemies();
@@ -20575,6 +21371,7 @@ function render(raw) {
   drawGuanOver();
   drawJiaoOver();
   drawMaOver(); // 神马超：败走时追砍了多少
+  drawZyOver(); // 神周瑜：火旋风、琴、头上的字
   drawUltOver(); // 出身大招：剑痕、箭、琴音
   ownPhase(true);
   FX.particles(ctx, S.particles, false); // 烟尘、碎屑

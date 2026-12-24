@@ -1167,6 +1167,19 @@ window.GAME_DATA = {
         { cd: 4.4, len: 540, w: 92, dmg: 130, note: '回马一枪，西凉第一' },
       ],
     },
+    // 风助火势（神周瑜，2026-12-12）：每 cd 秒朝你走的方向（站着不动就朝最近的敌人）刮一阵东风：扇形（长 len、半角 half）里的敌人受伤、被吹开（kb）；
+    //   风里着火的敌人把火引到身边 spread 以内的敌人身上（那些敌人立刻挨一下 spreadK 倍的火伤，也点着）
+    fengzhu: {
+      name: '风助火势', icon: '风', type: 'fireGust', general: '神周瑜',
+      desc: '定时朝你走的方向刮一阵东风：扇形里的敌人受伤、被吹开；风里着火的敌人把火引到身边的敌人身上。',
+      levels: [
+        { cd: 6, len: 360, half: 0.5, dmg: 50, kb: 260, spread: 110, spreadK: 0.6 },
+        { cd: 5.6, len: 390, half: 0.52, dmg: 62, kb: 270, spread: 120, spreadK: 0.65, note: '伤害 +12，风更大' },
+        { cd: 5.2, len: 420, half: 0.55, dmg: 76, kb: 280, spread: 130, spreadK: 0.7, note: '冷却更短，火引得更远' },
+        { cd: 4.8, len: 460, half: 0.58, dmg: 92, kb: 300, spread: 145, spreadK: 0.8, note: '伤害 +16，风更大' },
+        { cd: 4.4, len: 520, half: 0.62, dmg: 112, kb: 320, spread: 165, spreadK: 1, note: '东风不与周郎便？偏与' },
+      ],
+    },
     shehu: {
       name: '射虎', icon: '虎', type: 'tigerAlly', general: '孙权',
       desc: '孙权亲射猛虎的胆气：定时唤来猛虎替你作战，扑咬身边的敌人，到时散去（不占随从名额）。',
@@ -1476,6 +1489,11 @@ window.GAME_DATA = {
     // 马不停蹄（神马超）：一直走动 move.after 秒后伤害 +move.dmg、移动速度 +move.speed，一停下就没了（和观沧海正好相反；和千里走单骑可以叠）
     mabuting: { name: '马不停蹄', icon: '蹄', max: 1, unique: true, general: '神马超', desc: '西凉铁骑，昼夜兼程：生命上限 +40；一直走动 2 秒后伤害 +20%、移动速度 +10%，一停下就没了', effects: { maxHp: 40 }, move: { after: 2, dmg: 0.2, speed: 0.1 } },
     // 雪恨（神马超）：挨打后 hurt.dur 秒内伤害 +hurt.dmg（再挨打重新计时，不叠层）
+    // 雄姿英发（神周瑜）：生命在 high.at 以上时伤害 +high.dmg、移速 +high.speed（hitEnemy、updatePlayer 里乘）
+    xiongzi: { name: '雄姿英发', icon: '英', max: 1, unique: true, general: '神周瑜', desc: '“遥想公瑾当年，雄姿英发”：生命上限 +50；生命在八成以上时伤害 +20%、移动速度 +10%', effects: { maxHp: 50 }, high: { at: 0.8, dmg: 0.2, speed: 0.1 } },
+    // 灰飞烟灭（神周瑜）：打中着火的敌人时有 ash.chance 的几率把它身上剩下的灼烧一下子烧完（剩下的灼烧伤害 × ash.k），名将、精英也吃；同一个敌人 ash.cd 秒最多烧一次（见 game.js 的 zyAsh）
+    //   （12-12 实测：不加间隔时打单个名将一秒炸好几次，占总伤害 19%，是烈火灼烧本身的四倍多）
+    huifei: { name: '灰飞烟灭', icon: '灰', max: 1, unique: true, general: '神周瑜', desc: '“樯橹灰飞烟灭”：生命上限 +40；打中着火的敌人时有 12% 几率把它身上剩下的灼烧一下子烧完（×1.5），名将也吃（同一个敌人 1.5 秒最多一次）', effects: { maxHp: 40 }, ash: { chance: 0.12, k: 1.5, cd: 1.5 } },
     xuehen: { name: '雪恨', icon: '恨', max: 1, unique: true, general: '神马超', desc: '“父仇不共戴天”：生命上限 +60；挨打后 3 秒内伤害 +15%（再挨打重新计时）', effects: { maxHp: 60 }, hurt: { dur: 3, dmg: 0.15 } },
     jianxiong: { name: '奸雄', icon: '雄', max: 1, unique: true, general: '曹操', desc: '“宁教我负天下人”：本局每斩一员名将，伤害 +5%（最多 +50%）', effects: {}, perKill: 0.05, cap: 0.5 },
     bowen: { name: '博闻强识', icon: '博', max: 5, unique: true, general: '蔡文姬', desc: '凭记忆默写出父亲四百余篇藏书：经验获取 +5%/级（每次击败蔡文姬都能再升一级，最多 5 级）', effects: {}, xp: 0.05 },
@@ -1622,6 +1640,9 @@ window.GAME_DATA = {
     //   不算名军（不弹「名军压境」）。还没有自己的图（第五十批 sprites/xiliangqi.png）时用普通铁骑的图染成冰蓝（base）；有图时不染、不画代码旗；第五十批的图 11-27 已导入，h 60 → 70（显得高大）；旗手图（xiliangqi_flag）比铁骑图高 flagK 倍（多出来的是旗），画的时候跟着放大，人马才一样大
     //   （同一天先改成实体红袍骑兵，用户又说「换成蓝色英灵吧还是，让 GPT 画成有压迫感的那种」）
     // 11-27 加厚（血 40 → 160、几乎推不动），并且像虎豹骑一样隔一阵自己朝你冲一段（dash；跟着神马超时由 maEscMove 管）
+    // 火船（2026-12-12）：只在神周瑜的「火船连环」里出现（见 game.js 的 zyFireships）。满载薪草的走舸，两两用铁索连着顺风冲过战场；
+    //   打爆一艘，这一对的铁索就断了、露出缺口，原地炸开一团火（顺风飘）。ship：不走普通小兵的移动和撞人（passive），自己画（有 sprites/huochuan.png 用图，没有就代码画一条小船）
+    huochuan: { name: '火船', icon: '船', hp: 500, speed: 0, dmg: 10, xp: 3, r: 28, color: '#8a4a20', ship: true, passive: true, kbResist: 1, h: 64, artW: 112 }, // artW：有图（sprites/huochuan.png，又长又扁）时按这个宽画，不按 h（按 h 画有 160 宽，并排的船会叠在一起）
     xiliangqi: { name: '西凉铁骑', icon: '马', base: 'cavalry', hp: 160, speed: 140, dmg: 9, xp: 4, r: 19, color: '#b8242a', kbResist: 0.9, h: 70, mount: '#ece8e0', flag: '#2f5fae', spirit: '120,175,255', flagK: 1.13,
       dash: { range: 440, every: 8, tele: 0.6, mul: 3.0, dur: 0.5 },
       look: { skin: '#d8a878', robe: '#c8242a', trim: '#d8dce4', armor: true, armorColor: '#9aa4b4', beard: 'none', eyes: 'normal', brows: 'sharp', head: 'helmet', headColor: '#c8ccd4', plume: '#c8242a', weapon: 'spear' } },
@@ -1796,6 +1817,11 @@ window.GAME_DATA = {
       wake: ['潼关 · 锦马超', '关前铁骑冲阵，杀声震天……'], reward: { type: 'shen', gid: 'shenmachao', msg: '关门大开……神威天将军马孟起杀出！' },
       spears: { every: 1.6, count: 3, spread: 0.55, len: 780, w: 56, tele: 0.8, dmg: 42, rgb: '190,215,255' }, spawn: { type: 'cavalry', every: 4, max: 6 },
       desc: '潼关 · 关前杀声震天，一员白袍银甲的猛将立马关上……' },
+    // 三江水寨（2026-12-12）：210 级时在东南方（江东）升起，攻破放出神周瑜（规则见 dongfeng、game.js 的「三江水寨：神周瑜」）
+    sanjiang: { name: '三江水寨', icon: '寨', seal: '寨门紧闭', hp: 17000, r: 66, xp: 120, special: true, noSeal: true, aggroR: 620, unlockLv: 210, again: 480, roundHp: 0.5, roundDmg: 0.25,
+      wake: ['三江水寨 · 周公瑾', '江面战鼓齐鸣，楼船上琴声悠悠……'], reward: { type: 'shen', gid: 'shenzhouyu', msg: '水寨大开……江东大都督周公瑾踏火而来！' },
+      spears: { every: 1.6, count: 3, spread: 0.55, len: 780, w: 50, tele: 0.8, dmg: 42, rgb: '255,140,70' }, spawn: { type: 'archer', every: 4, max: 6 },
+      desc: '三江水寨 · 江风猎猎，楼船上一员白袍都督正在抚琴……' },
     // 锦囊：神郭嘉的「遗计」（大招）和「遗计定辽东」（第一次打空血）放出来的，打碎它（不算杀敌、不掉东西）
     jinnang: { name: '锦囊', icon: '囊', hp: 300, r: 20, xp: 0, special: true, bag: true, desc: '遗计锦囊 · 打碎它' },
     shujuan: { name: '兵书', icon: '书', hp: 300, r: 20, xp: 0, special: true, tome: true, desc: '吕蒙的兵书 · 打碎它' }, // 士别三日：走到跟前才打得动
@@ -2880,6 +2906,43 @@ window.GAME_DATA = {
       banner: '潼关 · 神威天将军 神马超', line: '“西凉锦马超在此——曹贼，纳命来！”', rage: '“父仇不共戴天，今日血洗潼关！”',
       look: { skin: '#f0d0ac', skinShade: '#cfa67e', robe: '#e8eaee', trim: '#b8242a', armor: true, armorColor: '#d0d6e0', beard: 'none', eyes: 'phoenix', brows: 'sharp', head: 'helmet', headColor: '#e2c25a', plume: '#c8242a', weapon: 'spear', aura: '#8ab0f0', artFace: [0.49, 0.23, 0.28] },
     },
+    // —— 神周瑜（2026-12-12）：210 级地图东南方的「三江水寨」放出（第八位神将）。赤金甲、白纶巾、火纹披风，背焦尾琴、佩剑；赤焰里带一点金，和神曹操的紫、神马超的冰蓝分开。
+    //   离你远远地抚琴、放火箭、落火雨。规则见下面的 dongfeng（东风、周郎顾、曲急、既生瑜何生亮）和 game.js 的「三江水寨：神周瑜」 ——
+    shenzhouyu: {
+      name: '神周瑜', el: 'fire', title: '赤焰都督 · 周公瑾', icon: '瑾', hp: 75000, speed: 108, dmg: 36, r: 36, color: '#b8322a', dongfeng: true, camp: 'shen',
+      // 平时：一排火箭（volley）、火雨（meteor，落地留一团火，顺风飘）、召江东弓手（summon）；离你 kite 远就不再往前凑
+      attacks: ['volley', 'meteor', 'summon', 'volley', 'meteor'], interval: 2.0, kite: 300, summon: 5, summonType: 'archer',
+      volley: { count: 9, spread: 1.1, speed: 330, dmg: 24 },
+      meteor: { count: 6, radius: 80, delay: 1.0, dmg: 44, burn: true, burnT: 3, burnK: 0.25, drift: true },
+      rewards: ['xiongzi', 'fengzhu', 'huifei'],
+      ultRgb: '255,130,60', ultEvery: 10,
+      ults: [
+        // （尺寸叫 ringMax、dropR、bandW、islandR、whirlR、pullR、shipW 这些，不叫 R / r / w / len：名将强化会把那几个放大）
+        // 周郎顾曲（登场第一招，之后反复用）：弹一曲 notes 个音，每 beat 秒一个（曲急时更快），三种轮着来：
+        //   ring：从他身上扩出一圈琴音（留一个半角 gap 的缺口，每秒 ringSpeed，扩到 ringMax）；blade：朝你射出 fan 道扇形音刃（散开 fanSpread、每秒 bladeSpeed）；
+        //   drop：音符落在你脚下（半径 dropR，先亮 dropTele 秒）。整曲一下都没挨到 → 周郎顾（dongfeng.gu）；挨到了 → 曲急（dongfeng.ji）
+        { id: 'guqu', name: '周郎顾曲', type: 'zyMelody', opener: true, notes: 8, beat: 0.6, ringSpeed: 300, ringMax: 760, gap: 0.45, fan: 5, fanSpread: 0.9, bladeSpeed: 420, dropR: 85, dropTele: 0.75, dmg: 0.9, pct: 0.06 },
+        // 火船连环：上风边 ships 艘火船（暴怒多两艘）两两用铁索连成一对，并排顺风冲过全屏（每秒 shipSpeed，隔 laneGap 一艘，从你上风 startD 远处出发）；
+        //   船身（宽 shipW）和铁索（宽 chainW）都烫人，每对只撞你一下。火船是小兵：打爆一艘，那一对的铁索就断了、露出缺口；炸开的火顺风飘
+        { id: 'huochuan', name: '火船连环', type: 'zyFireships', ships: 8, laneGap: 130, startD: 860, shipSpeed: 250, shipW: 70, chainW: 26, boomR: 90, dmg: 1.2, pct: 0.1 },
+        // 樯橹灰飞（血量七成以下）：一排燃烧的战船连成整面火墙（宽 bandW），从上风边顺风推过全屏（每秒 wallSpeed）；只有江心沙洲（islands 块、半径 islandR）没火，先亮 tele 秒；
+        //   推过去后风向一转，从另一边再来，一共 passes 道（暴怒多一道），每道沙洲位置不一样
+        { id: 'qianglu', name: '樯橹灰飞', type: 'zyFireWall', hpBelow: 0.7, passes: 3, bandW: 150, wallSpeed: 520, islands: 3, islandR: 95, tele: 1.4, gap: 0.6, dmg: 1.5, pct: 0.16 },
+        // 东风火旋（血量四成半以下）：狂风 dur 秒（顺风走快 tail、逆风走慢 head，风还推着你走 push）；上风处卷起 whirls 道火旋风（暴怒多一道）顺风扫过（每秒 whirlSpeed，左右摆 sway），
+        //   旋风半径 whirlR 内每 tick 秒烧一下，pullR 内把你往里吸（每秒 pull）
+        { id: 'huoxuan', name: '东风火旋', type: 'zyGale', hpBelow: 0.45, dur: 7, tail: 0.3, head: 0.4, push: 55, whirls: 3, whirlSpeed: 220, sway: 150, whirlR: 72, pullR: 240, pull: 110, tick: 0.4, dmg: 0.6, pct: 0.05 },
+        // 朱雀天火（血量六成以下，放完 cd 秒内不再放；2026-12-13）：升天 rise 秒（他浮上半空，身后的火焰朱雀展开）→ 翼下 passes 巡（暴怒多一巡）：
+        //   天火落满全屏，站在朱雀翼影外面每 tick 秒烧一下（dmg / pct），翼影里没事。每巡翼影先从上风边滑进来、亮 lead 秒不烧，再烧 pass 秒，
+        //   翼影一直顺风滑（每秒 glide，比你走路慢）；巡与巡之间歇 gap 秒、风向一转（turnMin～turnMax 弧度），下一巡从新的上风边来。
+        //   翼影的形状见 game.js 的 ZY_BIRD（翼展约 660、翅根最宽约 200、翅尖窄），span 是缩放：1 = 原大
+        //   → 朱雀投火：红影以你为中心越变越大（dive 秒，前 track 秒跟着你、之后定住），落下时还在红影里挨 boomDmg（同样按 pct 折算，约 18% 生命上限）；
+        //     八根火羽（feathers）往四周飞出 featherMin～featherMax、落地各烧 featherT 秒（顺风飘）→ 落地力竭 spent 秒，受伤 +spentVuln
+        { id: 'tianhuo', name: '朱雀天火', type: 'zyHeavenFire', hpBelow: 0.6, cd: 40, rise: 1.5, lift: 46, passes: 3, lead: 1.2, pass: 3.0, gap: 0.6, glide: 110, span: 1, turnMin: 1.3, turnMax: 2.3, tick: 0.35, dmg: 0.35, pct: 0.035,
+          dive: 1.8, track: 0.5, diveSpan: 0.95, boomDmg: 1.8, feathers: 8, featherMin: 170, featherMax: 280, featherR: 58, featherT: 3, featherDmg: 0.4, spent: 2, spentVuln: 0.25 },
+      ],
+      banner: '三江水寨 · 赤焰都督 神周瑜', line: '“东风已起。江东周公瑾，恭候多时。”', rage: '“火势正好——今日，再烧一次赤壁！”',
+      look: { skin: '#f2d4b0', skinShade: '#d0a982', robe: '#a8221a', trim: '#e8c060', armor: true, armorColor: '#c8902a', beard: 'none', eyes: 'phoenix', brows: 'sharp', head: 'lunjin', headColor: '#f0ece0', weapon: 'sword', aura: '#ff8a3a' },
+    },
     // —— 神郭嘉：145 级正北的白狼山放出（神将，入魔线第四个目标）。病容清瘦、眼神锐利，墨青长衫外罩幽蓝鹤氅，羽扇周围飘着鬼火。
     //   平时离你远远地飞鬼火、落雷，隔一阵召弓手；天妒英才（data.js 的 guojia.tiandu）：自己一直掉血、血越少出招越快。
     //   第一次打空血「遗计定辽东」见 guojia.dingliao；奖励是自己的三件（星罗棋子、算无遗策、十胜十败）。规则见 game.js 的「白狼山：神郭嘉」 ——
@@ -2937,6 +3000,20 @@ window.GAME_DATA = {
   //     逃的时候照样打得到（不吃马不停蹄的减伤）：打掉他最大血量的比例 × k，从复生血量里扣掉——复生血量 = max - k × 打掉的比例，夹在 min～max 之间（入魔「禁疗」再打折）
   //   亲卫铁骑（escort，11-27 加）：他身后一直跟着 n 骑西凉铁骑（type），排成雁形阵（每排往后 back、往两边 side）；他冲锋时整队跟着一起冲；
   //     亲卫打光了、隔 rallyCd 秒他吹号角再召一队（平时招式里的 rally 也会补满）
+  // 神周瑜的规则（2026-12-12，见 game.js 的「三江水寨：神周瑜」）
+  //   东风（wind）：他在场时全场有一阵风（屏幕边一面「风」字旗指着风向）；他放的火（火雨落地的火、火船炸开的火、拔剑冲过留下的火）都顺风飘，每秒 drift；
+  //     每 every 秒风向转一次（转 turnMin～turnMax 弧度），转之前风旗先摇 warn 秒
+  //   周郎顾（gu）：周郎顾曲整曲一下都没挨到，他停琴回头看你 dur 秒：不出招、不动，受伤 +vuln
+  //   曲急（ji）：顾曲时挨到了，下一曲每个音快 k（最多叠 max 次，周郎顾之后清零）
+  //   既生瑜，何生亮（jisheng，也是他的防秒）：血打到 at 以下时（一下打穿也一样，溢出的伤害不算）琴弦尽断、摔琴拔剑：rage 秒里朝你一趟趟冲（每趟先亮 tele 秒，
+  //     每秒 dashSpeed、冲过你 over 远、宽 dashW，两趟之间歇 gap 秒；冲过的路上每 trailGap 留一团火，半径 trailR、留 trailLife 秒、踩上挨 trail 倍，顺风飘），
+  //     这时受伤 -dr、血不会掉到 0；之后箭疮迸裂，跪地 kneel 秒、受伤 +kneelVuln，这之后才打得死。一场只一次
+  dongfeng: {
+    wind: { drift: 45, every: 20, warn: 2, turnMin: 1.2, turnMax: 2.6 },
+    gu: { dur: 2.5, vuln: 0.5 },
+    ji: { k: 0.2, max: 2 },
+    jisheng: { id: 'jisheng', name: '既生瑜，何生亮', at: 0.2, rage: 10, tele: 0.55, dashSpeed: 1150, over: 240, dashW: 84, gap: 0.3, trailGap: 70, trailR: 46, trailLife: 3.5, trail: 0.35, dmg: 1.3, pct: 0.1, dr: 0.3, kneel: 4, kneelVuln: 0.6 },
+  },
   xiliang: { escort: { n: 8, type: 'xiliangqi', back: 64, side: 58, rallyCd: 14 }, ride: 0.5, rein: 0.8, reinVuln: 0.3, daze: 0.5, expose: 0.4, flee: { time: 8, rideR: 380, rideSpin: 1.9, trailGap: 0.12, trailR: 36, trailLife: 2.4, trail: 0.4, k: 3, min: 0.15, max: 0.6 } },
   // 魏延的规则 · 脑后反骨：他有朝向，平时每秒最多转 turn 弧度对着你（冲锋时朝冲的方向，收招、「谁敢杀我」时不转）；
   //   你站在他背后（背向两侧各 half 弧度以内）打，伤害 +back
@@ -3042,6 +3119,7 @@ window.GAME_DATA = {
     zhangliao: { death: '文远……无愧于主公……', ult: { hubei: '八百足矣——随我冲阵！', liaolai: '辽来——辽来——！', xiaoyao: '逍遥津上，看谁敢挡！' } },
     luxun: { death: '书生……终究……只会放火……', ult: { lianying: '连营七百里——烧！', shunfeng: '东南风起，火借风势！', yiyi: '以逸待劳，静候你来。' } },
     shencaocao: { death: '孤……纵横一世……终负了天下人……', ult: { zhaoling: '奉天子以令不臣——接诏！', hubao: '虎豹骑，天下骁锐——踏过去！', canghai: '东临碣石，以观沧海！', weicai: '唯才是举——诸将听令！', gefa: '军法在此，孤亦不免——割发代首！' } },
+    shenzhouyu: { death: '大江东去……公瑾……去也。', ult: { guqu: '一曲未终，且看你错在第几声。', gu: '……此曲无误？好！', huochuan: '火船齐发，铁索连江——一火俱焚！', qianglu: '谈笑间，樯橹灰飞烟灭！', huoxuan: '东风助我，火借风势！', tianhuo: '赤天为炉，朱雀为火——天火，焚江！', touhuo: '朱雀——投火！', jisheng: '既生瑜……何生亮！' } },
     shenmachao: { death: '西凉……回不去了……父亲，孩儿来陪您了……', ult: { gexu: '曹贼休走——割须弃袍，也逃不过我这一枪！', xuanfeng: '西凉铁骑，随我卷平潼关！', tiaodeng: '点起灯来——今夜与你战个痛快！', qichong: '血仇不报，誓不为人——七骑齐冲！', pojun: '神威天将，白马临阵——给我破！', flee: '今日暂且退去……来日再取你首级！' } },
     yuanshao: { death: '悔不听田丰之言……', ult: { xiandeng: '先登死士，弩箭齐发！', gaolu: '筑土山，立高橹——射！', wuchao: '乌巢屯粮在此，看你如何破我！' } },
     xunyu: { death: '空食盒……文若……明白了……', ult: { quhu: '驱虎吞狼——去吧。', erhu: '二虎竞食，必有一伤。', juzhong: '居中持重，以待天时。' } },
@@ -3134,7 +3212,8 @@ window.GAME_DATA = {
       mozhangjiao: { note: '80 级时在正东的广宗魔坛里；信众护体：身边的黄巾兵越多，他受到的伤害越少（最多少四成）；回血有上限。', ults: { fuzhao: '你脚下展开一张巨大的黄符，符上的笔画按笔顺一笔笔亮起，雷电沿着亮起的笔画劈下，笔画之间是空的。', fushui: '泼下几碗符水化成疫池，踩进去掉血、回血减半；小兵走过疫池会染疫，跑得更快，死后留下一小片疫池。', futi: '附到你身边几个小兵身上，变成发光的黄天力士追着你跑，碰到你或时间一到就自爆；提前打死不会炸，还会掉一碗符水。', cangtian: '血过半后天色变成死黄，「苍天已死 黄天当立 岁在甲子 天下大吉」十六个大字分四轮砸下，落地的字在地上带电一阵；之后小兵走得更快。' } },
       luxun: { note: '第六章「南征北伐」的第一位名将。', ults: { lianying: '一串营寨沿预警线摆开，火从一头起，一座接一座烧过去，营寨和中间的路都变成火地；暴怒时两串交叉。', shunfeng: '起风后，一排排火从上风处往下风烧过来，每排都留一个口子，口子一排只挪一点。', yiyi: '血过半后退到远处坐下，身边燃起一圈火，一边回血一边朝你射火箭；冲进火圈贴到他身边就能打断他。' } },
       shencaocao: { note: '175 级时在东南方的铜雀台里。奸雄：血每掉一成，他受到的伤害就少 4%、打人更痛，最多叠八层。下诏令时天子在侧，他受到的伤害减半。说曹操曹操到：你每次闪现落地，他会瞬移过来横扫一刀。第一次打空血「割发代首」不会死，曹兵从四面赶来护驾，每走到他身边一个就回一截血——要在半路砍掉。', ults: { zhaoling: '天上落下传国玉玺，连下三道诏令：近前（待在他身边的圈里）、退避（待在圈外）、止步（不许动）、疾行（不许停）。照做没事，抗旨不停掉血。', hubao: '六骑虎豹骑从你背后的两翼包抄冲过来，先亮红线。', canghai: '血量七成以下：四周变成夜海，海潮往里涨，能站的岸越来越小，海里走不快、不停掉血；一轮红日、一轮明月轮流朝你砸下来。', weicai: '血量四成半以下：张辽、夏侯惇、典韦、郭嘉、司马懿的将魂围着你依次出招——直线突骑、一箭、落石、落雷、扇形的鹰视，一招接一招。' } },
-      shenmachao: { note: '200 级时在地图上的潼关里，最后一位神将。他追得很快，一次连冲四趟（暴怒五趟）、每趟横穿大半个屏幕，冲的时候还会拐弯咬住你。身后一直跟着一队西凉铁骑亲卫（很硬，还会自己朝你冲），排成雁形阵，他一冲锋整队跟着一起冲；亲卫打光了，过一阵他会吹号角再召一队。马不停蹄：他冲锋时受到的伤害减半；每冲完一串要勒马停一下，这时受伤 +30%，抓这个空当打。平时还会拨马往回跑一段，再回身朝你刺一枪（回马枪）。第一次打空血「败走西凉」不会倒，骑马绕着你逃 8 秒、身后拖一道雷火（别踩）；逃的时候照样打得到，打得越多，他复生时血越少（15%～60%）。', ults: { gexu: '认准你一趟接一趟地冲，每一趟都带着亲卫铁骑，先亮冲锋线。这一招里你每闪现一次，原地会留下一件战袍替身，下一趟他冲向替身，扑空后愣一下（这时受伤 +50%）。', xuanfeng: '万骑冲阵：画面一边涌出三排西凉铁骑，每排横着盖满屏幕、留一个缺口（缺口两边的骑兵扛着大旗），前后排的缺口错开，他在第一排领冲。钻缺口，或者闪现穿过去。', tiaodeng: '血量七成以下：画面暗下来，四周插一圈火把。他隐进黑暗打不到，一次次从暗处突刺，枪影先在火光里亮出来；刺完在火光里露一下身，这时打得到、受伤 +40%。', qichong: '血量四成半以下：画面四周泛血红，六小队西凉铁骑和他自己从七个方向轮流朝你冲，最后他跃上半空，带雷光一枪砸在你脚下（先亮红圈）。', pojun: '血量八成五以下：他跃上半空，化作一尊巨大的白马天将法相，先沿一条宽道横冲过整个屏幕，到头拨马回身再朝你冲一趟，最后人立而起，雷光一枪砸在你脚下——三下都先亮预警。' } },
+      shenzhouyu: { note: '210 级时在东南方的三江水寨里，第八位神将。离你远远地抚琴、放火箭、落火雨，火雨落地留一团火。东风：他在场时全场有风（屏幕边的「风」字旗指着风向），他放的火都顺风飘，每 20 秒风向转一次（转之前风旗先摇）——站到上风处。周郎顾：周郎顾曲一曲 8 个音，一下都没挨到，他就停琴回头看你 2.5 秒，这时受伤 +50%；挨到了，下一曲弹得更急。既生瑜，何生亮：血打到两成时（一下打穿也一样）琴弦尽断、摔琴拔剑，朝你连冲 10 秒、冲过的路上留火，这时受伤 -30%、打不死；之后箭疮迸裂，跪地 4 秒、受伤 +60%，这时才打得死。', ults: { guqu: '登场第一招：弹一曲八个音，三种轮着来——一圈带缺口的琴音、扇形的音刃、落在你脚下的音符（先亮圈）。一下没挨到，他停琴回头看你（周郎顾），这时打他受伤 +50%。', huochuan: '上风边一排火船两两用铁索连着，顺风冲过全屏，船和铁索都烫人。火船打得掉：打爆一艘，那一对的铁索就断了、露出缺口，炸开的火顺风飘。', qianglu: '血量七成以下：一排燃烧的战船连成整面火墙，从上风边推过全屏，只有几块江心沙洲没火（先亮出来）；推过去后风向一转，从另一边再来，一共三道。', huoxuan: '血量四成半以下：狂风大作七秒，顺风走得快、逆风走得慢，风还推着你走；上风处卷起三道火旋风顺风扫过，靠近了会把你往里吸。', tianhuo: '血量六成以下：他浮上半空，身后的火焰朱雀展开双翅。天火落满全屏，只有朱雀翅膀的影子（地上那片深蓝的鸟影）底下不烧；影子顺风慢慢滑，跟着它走，一共三巡，每巡之间风向一转、朱雀从新的上风边飞来。最后朱雀俯冲投火：以你为中心出现一片越来越大的红影，这回要跑出影子；落下后八根火羽四散、落地烧一会儿。他落回地面力竭两秒，受伤 +25%。', jisheng: '血打到两成时：琴弦尽断、摔琴拔剑，朝你一趟趟冲十秒，冲过的路上留火；这时受伤 -30%、打不死。之后箭疮迸裂，跪地四秒、受伤 +60%。' } },
+      shenmachao: { note: '200 级时在地图上的潼关里，第七位神将。他追得很快，一次连冲四趟（暴怒五趟）、每趟横穿大半个屏幕，冲的时候还会拐弯咬住你。身后一直跟着一队西凉铁骑亲卫（很硬，还会自己朝你冲），排成雁形阵，他一冲锋整队跟着一起冲；亲卫打光了，过一阵他会吹号角再召一队。马不停蹄：他冲锋时受到的伤害减半；每冲完一串要勒马停一下，这时受伤 +30%，抓这个空当打。平时还会拨马往回跑一段，再回身朝你刺一枪（回马枪）。第一次打空血「败走西凉」不会倒，骑马绕着你逃 8 秒、身后拖一道雷火（别踩）；逃的时候照样打得到，打得越多，他复生时血越少（15%～60%）。', ults: { gexu: '认准你一趟接一趟地冲，每一趟都带着亲卫铁骑，先亮冲锋线。这一招里你每闪现一次，原地会留下一件战袍替身，下一趟他冲向替身，扑空后愣一下（这时受伤 +50%）。', xuanfeng: '万骑冲阵：画面一边涌出三排西凉铁骑，每排横着盖满屏幕、留一个缺口（缺口两边的骑兵扛着大旗），前后排的缺口错开，他在第一排领冲。钻缺口，或者闪现穿过去。', tiaodeng: '血量七成以下：画面暗下来，四周插一圈火把。他隐进黑暗打不到，一次次从暗处突刺，枪影先在火光里亮出来；刺完在火光里露一下身，这时打得到、受伤 +40%。', qichong: '血量四成半以下：画面四周泛血红，六小队西凉铁骑和他自己从七个方向轮流朝你冲，最后他跃上半空，带雷光一枪砸在你脚下（先亮红圈）。', pojun: '血量八成五以下：他跃上半空，化作一尊巨大的白马天将法相，先沿一条宽道横冲过整个屏幕，到头拨马回身再朝你冲一趟，最后人立而起，雷光一枪砸在你脚下——三下都先亮预警。' } },
       yuanshao: { note: '第三章「群雄逐鹿」里河北铁骑之后、关羽之前登场。优柔寡断：每次放大招前先犹豫一下（头顶冒「……」），这时打掉他一截血，他就举棋不定、愣在原地，这一招也作废。', ults: { xiandeng: '在你和他之间列出一排先登弩手，连射三轮平行弩箭，每轮留一两道空当，先亮预警。', gaolu: '你四周升起四座高橹，一齐朝你放箭，一阵子后自己倒塌；高橹打得掉。', wuchao: '血过半后远处立起乌巢粮囤（画面边上有箭头）：粮囤在时他慢慢回血、身边不断来大戟士；打掉粮囤就乌巢火起，他晕住一阵、受到的伤害增加，大戟士溃散。不去打的话，粮囤过一阵自己撤走。' } },
       xunyu: { note: '第五章「三分天下」里张辽之后、曹操之前登场。留香：他走过的地方留下淡紫色香雾，雾里的敌人受到的伤害减少。', ults: { quhu: '放一头猛虎追你一阵；猛虎撞上别的敌人会停下撕咬，往敌群里跑能甩开它。', erhu: '你脚下放一块肉，左右两头猛虎一起扑向那块肉；两虎撞在一起会互咬，他也跟着掉血；还站在肉旁边就会被两只一起扑。暴怒时连放两轮。', juzhong: '血过半后退到前方坐镇，筑起一圈城墙，城门轮流开合；在城外打他伤害大减，从开着的城门进去才打得满。' } },
       xuchu: { note: '第三章「群雄逐鹿」抽签池里的名将（郭嘉之后）。虎痴：血厚、劈得狠，平时会召一队盾兵。', ults: { tuoniu: '甩绳索套住你拔河：往远离他的方向走，头顶的拉条就往你这边涨；拉赢了他摔个跟头、晕两秒，拉输了被他一把拽过去摔在地上。', weishui: '朝一侧举起马鞍，箭雨从那边一排排射过整个画面，只有他身后马鞍的影子里不挨箭；他还会时不时回身砍一刀，别贴得太近。', luoyi: '血过半后脱掉重甲：护盾没了、更好打，但跑得更快、出手更勤；接着连扑三次，扑中就把你举起来扔出去，落地处还会炸一圈。' } },
@@ -3487,7 +3566,7 @@ window.GAME_DATA = {
   campUp: {
     lines: [
       { id: 'feng', camp: 'mo', name: '封神', cur: 'moxue', curName: '魔血', vs: '魔将', who: '魔张角、魔吕布、魔貂蝉、魔甄姬、魔夏侯惇、魔董卓', rgb: '255,90,100' },
-      { id: 'ru', camp: 'shen', name: '入魔', cur: 'shenhun', curName: '神魂', vs: '神将', who: '神赵云、神诸葛、神关羽、神郭嘉、神曹操', rgb: '170,215,255' },
+      { id: 'ru', camp: 'shen', name: '入魔', cur: 'shenhun', curName: '神魂', vs: '神将', who: '神赵云、神诸葛、神关羽、神郭嘉、神曹操、神马超、神周瑜', rgb: '170,215,255' },
     ],
     win: 3, lose: 2, gold: 500,
     cost: [3, 5, 8, 12, 17, 23, 30, 38, 48],
@@ -3548,6 +3627,10 @@ window.GAME_DATA = {
         levels: [{ cd: 40, r: 420, stun: 2, root: 1.2 }, { cd: 37, r: 450, stun: 2.2, root: 1.3 }, { cd: 34, r: 480, stun: 2.4, root: 1.4 }, { cd: 31, r: 520, stun: 2.7, root: 1.5 }, { cd: 28, r: 560, stun: 3, root: 1.6 }] },
       // 锦马千骑（神马超）：arms 列西凉铁骑英灵以你为中心绕圈冲杀 dur 秒（每列从 r0 排到 r1、隔 82 一骑，每秒转 spin 弧度），撞到的敌人挨 dmg、被往两边撞开；名将、精英定住 root 秒。
       //   和魔骑冲阵（一队直线冲过去）分开：这个是绕着你转的
+      // 赤壁东风（神周瑜，2026-12-12）：n 道火旋风从你身边卷出，绕着你一圈圈往外旋（dur 秒里从 r0 旋到 r1，每秒转 spin 弧度），旋风半径 whirlR 里的敌人每 hitCd 秒挨一下、被甩开、点着；
+      //   名将、精英被卷住定住 root 秒（每道旋风只定一次）。和锦马千骑（铁骑绕圈冲杀）分开：这个是往外旋开的火
+      chibifeng: { name: '赤壁东风', icon: '风', gid: 'shenzhouyu', cur: 'shenhun', rgb: '255,150,70', desc: '三道火旋风从你身边卷出，绕着你一圈圈往外旋，卷到的敌人受伤、着火、被甩开；名将和精英被卷住定住片刻。',
+        levels: [{ cd: 40, n: 3, r0: 70, r1: 460, dur: 4, spin: 2.2, whirlR: 78, dmg: 55, hitCd: 0.4, root: 1 }, { cd: 37, n: 3, r0: 70, r1: 490, dur: 4.2, spin: 2.2, whirlR: 82, dmg: 61, hitCd: 0.4, root: 1.1 }, { cd: 34, n: 3, r0: 70, r1: 520, dur: 4.4, spin: 2.3, whirlR: 86, dmg: 67, hitCd: 0.38, root: 1.2 }, { cd: 31, n: 4, r0: 70, r1: 550, dur: 4.6, spin: 2.3, whirlR: 90, dmg: 73, hitCd: 0.36, root: 1.3 }, { cd: 28, n: 4, r0: 70, r1: 580, dur: 4.8, spin: 2.4, whirlR: 95, dmg: 80, hitCd: 0.34, root: 1.5 }] },
       jinma: { name: '锦马千骑', icon: '骑', gid: 'shenmachao', cur: 'shenhun', rgb: '190,215,255', desc: '三列西凉铁骑英灵以你为中心绕圈冲杀几秒，撞到的敌人受伤、被撞开；名将和精英被冲得定住片刻。',
         levels: [{ cd: 40, arms: 3, r0: 90, r1: 420, dur: 3.5, spin: 2.4, dmg: 60, root: 1 }, { cd: 37, arms: 3, r0: 90, r1: 450, dur: 3.6, spin: 2.4, dmg: 66, root: 1.1 }, { cd: 34, arms: 3, r0: 90, r1: 480, dur: 3.8, spin: 2.5, dmg: 72, root: 1.2 }, { cd: 31, arms: 4, r0: 90, r1: 510, dur: 4, spin: 2.5, dmg: 78, root: 1.3 }, { cd: 28, arms: 4, r0: 90, r1: 540, dur: 4.2, spin: 2.6, dmg: 86, root: 1.5 }] },
     },
@@ -3701,6 +3784,10 @@ window.GAME_DATA = {
     shencaocao: { name: '传国玉玺', icon: '玺', iconFrom: 'fengzhao', rgb: '255,224,130', cd: 6, type: 'slam', dmg: 125, radius: 190, stun: 1.5,
       desc: '传国玉玺悬在身边：定时化作一方巨印砸进敌人最密处，印下的敌人受重伤，小兵被震晕。' },
     // 神威银枪（神马超）：朝敌人最密处刺出一道雷光长枪（长 len、宽 w），back 秒后回身朝反方向再刺一枪（回马枪，伤害 backK 倍）；刺中的小兵麻痹 stun 秒
+    // 赤壁焚江剑（神周瑜，2026-12-12）：朝敌人最密处挥出一道贴地火浪（长 len、宽 w、每秒 speed，穿透），走过的地上每隔一段烧 strip 秒（每 0.4 秒 stripK 倍）；
+    //   每第 third 剑火浪变成扇形三道（两边偏 fan 弧度）。有烈火属性时火浪会点着敌人
+    shenzhouyu: { name: '赤壁焚江剑', icon: '剑', iconFrom: 'fengzhu', rgb: '255,140,60', cd: 5, type: 'fireWave', dmg: 115, len: 580, w: 110, speed: 950, strip: 2.5, stripK: 0.25, third: 3, fan: 0.38,
+      desc: '江东大都督的佩剑：朝敌人最密处挥出一道贴地火浪，穿透一路的敌人，走过的地上烧几秒；每第三剑火浪变成扇形三道。' },
     shenmachao: { name: '神威银枪', icon: '枪', iconFrom: 'huimaqiang', rgb: '190,215,255', cd: 5.5, type: 'huimaLance', dmg: 120, len: 620, w: 72, back: 0.2, backK: 0.8, stun: 0.8,
       desc: '神威天将军的银枪：朝敌人最密处刺出一道雷光长枪，紧接着回身朝身后再刺一枪（回马枪）；刺中的小兵被雷光麻痹。' },
     // —— 融合神兵（见上面的 fusion；fusion 是哪一组）。伤害照样按 sbDmg 算，等级是并进来的几件相加 ——

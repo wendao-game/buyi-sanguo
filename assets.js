@@ -105,6 +105,7 @@ window.Assets = (() => {
     load('fx:phoenix', `${ASSET_BASE}fx/phoenix${IMG}`); // 火凤（庞统的凤火燎原、涅槃凤翎；朝右、透明底；没有图时代码画）
     load('fx:skyblade', `${ASSET_BASE}fx/skyblade${IMG}`); // 神关羽「青龙偃月 · 天刀」的巨刀（横放、刀刃在右端、刃口朝上、透明底；没有图时代码画）
     load('fx:faxiang', `${ASSET_BASE}fx/faxiang${IMG}`, true); // 神关羽「玉泉显圣」的全身法相（正面、透明底；没有图时用立绘染色）
+    load('fx:zhuque', `${ASSET_BASE}fx/zhuque${IMG}`, true); // 神周瑜「朱雀天火」天上的火焰朱雀（俯视、头朝右、双翅上下展开、透明底；没有图时代码画鸟形剪影）
     // 招式特效贴图（黑底发光图，叠加着画）：刀光、冲击环、爆裂、雷电、枪芒、旋风、火焰、法阵、光柱
     for (const id of ['slash', 'ring', 'burst', 'bolt', 'thrust', 'whirl', 'flame', 'circle', 'pillar']) load('fxs:' + id, `${ASSET_BASE}fx/${id}${IMG}`);
     load('mount:white', `${ASSET_BASE}mounts/white${IMG}`);
