@@ -202,6 +202,8 @@ let musicOn = true, voiceOn = true;
 let pickPause = false, shakeOn = true; // 设置：升级 / 斩将选卡时暂停（老玩家默认边打边选；2026-12-11 起新玩家第一次开局默认暂停，见 startGame）、镜头震动（默认开）
 // 特效：auto 自动（帧率掉下来就自动精简）/ full 完整 / lite 精简（粒子、特效、伤害数字更少，发光更暗、大光圈少画，画布分辨率降一档）
 let fxMode = 'auto', autoLite = false;
+// 省电（暂停菜单）：每秒只画 30 帧，显卡和 CPU 的活都少一半，后期手机没那么烫；游戏按真实时间走，快慢不变
+let fps30 = false;
 const fxLite = () => fxMode === 'lite' || (fxMode === 'auto' && autoLite);
 // 光效（暂停菜单）：你这边的发光亮度——完整 / 柔和 / 暗 / 关（不叠加发光，只画形状）。名将的招式、预警、敌人不受影响
 const GLOW_MODES = [['full', '完整', 1], ['soft', '柔和', 0.6], ['dim', '暗', 0.3], ['off', '关', 0.8]];
@@ -212,6 +214,7 @@ try {
   pickPause = Store.getItem('buyi-pickpause') === '1'; shakeOn = Store.getItem('buyi-shake') !== '0';
   fxMode = ['full', 'lite'].includes(Store.getItem('buyi-fx')) ? Store.getItem('buyi-fx') : 'auto';
   autoLite = Store.getItem('buyi-fx-auto') === '1'; // 这台设备以前卡过：自动模式直接精简
+  fps30 = Store.getItem('buyi-fps30') === '1';
   const gm = Store.getItem('buyi-glow'); if (GLOW_MODES.some(m => m[0] === gm)) glowMode = gm;
 } catch (e) { /* 存储不可用时忽略 */ }
 // 精简模式画布降到 1.5 倍分辨率：像素少四成多。手机卡主要卡在 GPU 填像素（后期叠加发光一帧要盖满几十个屏幕），光调暗不省事。
@@ -620,13 +623,18 @@ addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 
 // 浮动摇杆：按住屏幕任意位置拖动
-const joy = { on: false, id: -1, ox: 0, oy: 0, x: 0, y: 0 };
+const joy = { on: false, id: -1, ox: 0, oy: 0, x: 0, y: 0, L: 0, T: 0, R: 0, B: 0 };
+// 摇杆卡住（2026-12-18，评价「会卡死」）：第一根手指的抬起要是没送到（切后台、系统弹窗、来电、截图手势、在选卡栏上抬手），
+// 以前 joy.on 一直开着，之后怎么按都不理、人再也走不动，暂停也救不回来。现在切后台、失焦、暂停 / 继续都清掉；
+// 新按下的是「第一根手指」（屏上没有别的手指）就直接接管；抬手、取消在整页上收，丢了捕获也算抬手
+const joyReset = () => { joy.on = false; joy.id = -1; };
 cv.addEventListener('pointerdown', e => {
   if (!S || S.over) return;
   audio();
-  if (joy.on) return; // 摇杆只跟着第一根手指走，第二根手指（比如去点升级卡）不会抢走它
+  if (joy.on && !e.isPrimary) return; // 摇杆只跟着第一根手指走，第二根手指（比如去点升级卡）不会抢走它
   joy.on = true; joy.id = e.pointerId;
   joy.ox = joy.x = e.clientX; joy.oy = joy.y = e.clientY;
+  const r = cv.getBoundingClientRect(); joy.L = r.left; joy.T = r.top; joy.R = r.right; joy.B = r.bottom; // 贴边起手时按离边多远算满速（见 joyFull）
   try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
 });
 cv.addEventListener('pointermove', e => {
@@ -635,9 +643,23 @@ cv.addEventListener('pointermove', e => {
   const dx = joy.x - joy.ox, dy = joy.y - joy.oy, d = Math.hypot(dx, dy);
   if (d > 60) { joy.ox = joy.x - dx / d * 60; joy.oy = joy.y - dy / d * 60; }
 });
-const endJoy = e => { if (e.pointerId === joy.id) joy.on = false; };
-cv.addEventListener('pointerup', endJoy);
-cv.addEventListener('pointercancel', endJoy);
+const endJoy = e => { if (e.pointerId === joy.id) joyReset(); };
+addEventListener('pointerup', endJoy, true);       // 整页收：手指在选卡栏、按钮上抬起也算（捕获没拿到时抬手事件不发给画布）
+addEventListener('pointercancel', endJoy, true);
+cv.addEventListener('lostpointercapture', endJoy);
+addEventListener('blur', joyReset);
+document.addEventListener('visibilitychange', () => { if (document.hidden) joyReset(); });
+// 满速要拖多远：平时 45 像素；起手点离屏幕边不到这么远时，按往那个方向能拖到边的距离算（2026-12-18，评价「往左边走就慢的要死」：
+// 左手拇指贴着左边起手，往左拖不出 45 像素，以前离边 15 像素起手往左只有 1/3 速度）
+function joyFull(dx, dy, d) {
+  const ux = dx / d, uy = dy / d;
+  let room = Infinity;
+  if (ux < -0.01) room = Math.min(room, (joy.ox - joy.L) / -ux);
+  if (ux > 0.01) room = Math.min(room, (joy.R - joy.ox) / ux);
+  if (uy < -0.01) room = Math.min(room, (joy.oy - joy.T) / -uy);
+  if (uy > 0.01) room = Math.min(room, (joy.B - joy.oy) / uy);
+  return clamp(room - 6, 8, 45); // 留 6 像素：手指压不到屏幕最边上那一条
+}
 
 let botMove = null; // 调试：测试脚本接管走位
 function moveInput() {
@@ -646,7 +668,7 @@ function moveInput() {
   for (const k of keys) { const v = MOVE_KEYS[k]; if (v) { x += v[0]; y += v[1]; } }
   if (joy.on) {
     const dx = joy.x - joy.ox, dy = joy.y - joy.oy, d = Math.hypot(dx, dy);
-    if (d > 6) { const m = Math.min(1, d / 45); x += dx / d * m; y += dy / d * m; }
+    if (d > 6) { const m = Math.min(1, d / joyFull(dx, dy, d)); x += dx / d * m; y += dy / d * m; }
   }
   const l = Math.hypot(x, y);
   if (l > 1) { x /= l; y /= l; }
@@ -1653,7 +1675,7 @@ function onBossDeath(e) {
   S.pickups.push({ kind: 'heal', x: e.x + 20, y: e.y, v: 40, mag: false, vel: 0 });
   S.pickups.push({ kind: 'vacuum', x: e.x - 20, y: e.y, v: 0, mag: false, vel: 0 });
   S.effects.push({ kind: 'wave', x: e.x, y: e.y, r: 260, life: 0.6, max: 0.6, color: '#cfa34a' });
-  if (!g.passive) S.nextBossOk = S.t + D.stage.bossGap; // 喘口气、去打建筑：下一位名将至少隔这么久（章节和无尽都算；华佗倒下不耽误）
+  if (!g.passive) S.nextBossOk = S.t + D.stage.bossGap, S.bossDownT = S.t; // bossDownT：给「叫阵」按钮算 5 秒； 喘口气、去打建筑：下一位名将至少隔这么久（章节和无尽都算；华佗倒下不耽误）
   if (!e.twinFinal) { S.jxKills = (S.jxKills || 0) + 1; if (S.passives.jianxiong) recomputeStats(); } // 奸雄：本局斩将数（魔吕布魔貂蝉两人算一次）
   if (S.shura && S.endless && !g.passive) shuraSoul(e.gid, g.camp ? D.shura.soul.camp : D.shura.soul.general); // 修罗无尽：斩谁掉谁的魂（魔吕布、魔貂蝉各掉各的）
   if (g.twin) { twinDefeated(e); return; } // 魔吕布、魔貂蝉：两人一起倒下，只结算一次
@@ -1678,6 +1700,8 @@ function onBossDeath(e) {
     const next = D.chapters[S.ch + 1];
     if (S.ch === 0) achGet('huangjin');
     if (chap().id === 'chibi') achGet('chibi'); // 赤壁成就跟着第四章走（后面加了第五章）
+    if (chap().id === 'sanfen') achGet('sanfen');
+    if (chap().id === 'nanzheng') achGet('nanzheng');
     banner(chap().clear, next ? `下一章 · ${next.name.split(' · ')[1]}` : '天下三分 · 征途无尽');
     addGold(D.meta.gold.chapterClear, S.player.x, S.player.y - 20); // 过章奖励
     S.chapterT = S.t + D.stage.chapterGap;
@@ -1954,6 +1978,7 @@ function achMeta() {
 }
 const achDirty = () => { loadMeta()._dirty = true; saveMeta(); };
 function achInit() {
+  achRetro();
   if (achMgr || !achOK() || !DBG.ach) return;
   try {
     achMgr = tapApi().createAchievementManager({ toastEnable: true }); // 解锁时 TapTap 自己弹提示
@@ -1971,8 +1996,16 @@ function achInit() {
       },
     });
   } catch (e) { achMgr = null; }
-  if (Object.values(loadSlain()).some(n => n >= 10)) achGet('rival'); // 老玩家以前就斩够了的
   achFlush();
+}
+// 老玩家以前就做到了的：从局外记录里补（斩将记录、合成过的融合、名将升级）。标题页每次都查（网页版也记，只是不发）
+function achRetro() {
+  const s = loadSlain(), A = achMeta();
+  if (Object.values(s).some(n => n >= 10)) achGet('rival');
+  for (const g in ACH_CAMP) if (s[g] > 0) achGet(ACH_CAMP[g]);
+  if (s.menghuo > 0) achGet('qiqin');
+  if (A.fuse && ACH_FUSE6.every(id => A.fuse.includes(id))) achGet('fuseAll6');
+  achUps();
 }
 function openAchievements() { achInit(); try { if (achMgr) achMgr.showAchievements(); } catch (e) { /* 打不开就算了 */ } }
 // 达成一条普通成就
@@ -1985,7 +2018,8 @@ function achGet(id) {
 function achTargets() {
   const A = achMeta(), s = loadSlain(), ids = Object.keys(D.generals);
   const distinct = ids.filter(g => s[g] > 0).length, total = ids.reduce((n, g) => n + (s[g] || 0), 0);
-  return { codex10: distinct, codexAll: distinct, boss100: total, sbAll: A.sb.length, camp100: A.cnt.camps || 0, kills100k: A.cnt.kills || 0 };
+  return { codex10: distinct, codexAll: distinct, boss100: total, sbAll: A.sb.length, camp100: A.cnt.camps || 0, kills100k: A.cnt.kills || 0,
+    codex50: distinct, boss1000: total, sb40: A.sb.length, kills1m: A.cnt.kills || 0, ultAll: (A.ult || []).length, qiyuAll: (A.qiyu || []).length };
 }
 // 把还没报给 TapTap 的都报上去
 // 正在打（没暂停、没结束、不在标题）：这时不调 TapTap 的成就、排行榜、云存档接口——在 TapTap 里每调一次声音就卡一下
@@ -2025,6 +2059,13 @@ function achTick(dt) {
   if (p.level >= 120) achGet('lv120');
   if (p.level >= 200) achGet('lv200');
   if (p.level >= 300) achGet('lv300');
+  if (p.level >= 1000) achGet('lv1000');
+  if (p.level >= 10000) achGet('lv10000');
+  if (S.t >= 3600) achGet('survive60');
+  if (S.shura && S.endless) { if (p.level >= 300) achGet('shura300'); if (p.level >= 1000) achGet('shura1000'); } // 修罗无尽里到多少级（和修罗榜同一个数）
+  if (has('liubei') && has('guanyu') && has('zhangfei')) achGet('taoyuan');
+  if (has('daqiao') && has('xiaoqiao')) achGet('erqiao');
+  if (has('zhouyu') && has('zhugeliang')) achGet('jishengyu');
   if (S.defeated.length >= 10) achGet('streak10');
   if (S.shenbing.reduce((n, s) => n + (s.parts ? s.parts.length : 1), 0) >= 5) achGet('sb5'); // 融合神兵按并进去的件数算
   if (S.shenbing.some(s => s.lv >= 5)) achGet('sbMax');
@@ -2039,13 +2080,19 @@ function achTick(dt) {
   if (S.achKillT >= 15) { S.achKillT = 0; achKillsIn(); achFlush(); } // 累计斩敌：15 秒记一次、报一次
 }
 // 斩将
-const ACH_CAMP = { mozhangjiao: 'beatMojiao', modongzhuo: 'beatMowang', shenzhaoyun: 'beatShenzy', shenzhuge: 'beatShenzg', shenguanyu: 'beatShengy' };
+const ACH_CAMP = { mozhangjiao: 'beatMojiao', modongzhuo: 'beatMowang', shenzhaoyun: 'beatShenzy', shenzhuge: 'beatShenzg', shenguanyu: 'beatShengy',
+  mozhenji: 'beatMozhenji', moxiahoudun: 'beatMoxiahou', modianwei: 'beatModianwei', shenguojia: 'beatShenguojia', shencaocao: 'beatShencaocao', shenmachao: 'beatShenmachao', shenzhouyu: 'beatShenzhouyu' }; // 后七条 2026-12-18 加
 const ACH_ALLCAMP = ['mozhangjiao', 'molubu', 'modiaochan', 'shenzhaoyun', 'modongzhuo', 'shenzhuge', 'shenguanyu'];
+// 神魔俱灭：十四位（成就写的是「十四位」，以后再加神魔将也不往这里加）
+const ACH_ALLCAMP14 = ACH_ALLCAMP.concat(['mozhenji', 'moxiahoudun', 'modianwei', 'shenguojia', 'shencaocao', 'shenmachao', 'shenzhouyu']);
+const ACH_FUSE6 = ['wuhu', 'yuexia', 'wolong', 'hebei', 'huangtian', 'luoshen']; // 六合归一：这六种（同上，以后加的组不算）
 function achBoss(e) {
   achGet('firstBoss');
-  if (e.gid === 'lubu') { achGet('beatLubu'); const oa = { farmer: 'farmerLubu', hunter: 'hunterLubu', scholar: 'scholarLubu', cainv: 'cainvLubu' }[S.origin.id]; if (oa) achGet(oa); } // 侠客没有这条成就（成就已发布，不能再加）
+  if (e.gid === 'lubu') { achGet('beatLubu'); const oa = { farmer: 'farmerLubu', hunter: 'hunterLubu', scholar: 'scholarLubu', cainv: 'cainvLubu', xiake: 'xiakeLubu' }[S.origin.id]; if (oa) achGet(oa); } // 侠客那条 2026-12-18 补上
+  if (e.gid === 'menghuo') achGet('qiqin'); // 七擒七纵：前六次打空不死，走到这里就是第七擒
   if (ACH_CAMP[e.gid]) achGet(ACH_CAMP[e.gid]); // 魔吕布、魔貂蝉是另一条「斩魔」（见 twinDefeated）
   if (ACH_ALLCAMP.every(g => S.defeated.includes(D.generals[g].name))) achGet('fengshenbang'); // 封神榜：一局把全部神魔将打过一遍
+  if (ACH_ALLCAMP14.every(g => S.defeated.includes(D.generals[g].name))) achGet('shenmoAll'); // 神魔俱灭：一局十四位
   if (e.bornT !== undefined && S.t - e.bornT <= 20) achGet('quickKill');
   if (Object.values(loadSlain()).some(n => n >= 10)) achGet('rival');
   achFlush(); // 图鉴、累计斩将这几条分步的
@@ -2072,6 +2119,24 @@ function achFuse(id) {
   const A = achMeta(); A.fuse = A.fuse || [];
   if (!A.fuse.includes(id)) { A.fuse.push(id); achDirty(); }
   if (FU.groups.every(G => G.late || A.fuse.includes(G.id))) achGet('fuseAll'); // late：成就发布之后才加的组不算
+  if (ACH_FUSE6.every(g => A.fuse.includes(g))) achGet('fuseAll6'); // 六合归一：连洛神赋一共六种
+}
+// 放出身大招：绝技初成、五艺皆通（五个出身各放过一次，记在局外存档）、一招定乾坤（见 ultHit）
+function achUlt(origin) {
+  achGet('ultFirst');
+  const A = achMeta(); A.ult = A.ult || [];
+  if (!A.ult.includes(origin)) { A.ult.push(origin); achDirty(); }
+}
+// 遇到奇遇（走过去、弹出选项那一刻算；八种都遇到过算江湖奇遇）
+function achQiyu(id) {
+  const A = achMeta(); A.qiyu = A.qiyu || [];
+  if (!A.qiyu.includes(id)) { A.qiyu.push(id); achDirty(); }
+}
+// 名将升级：升过任何一级算精兵强将，兵器 / 技能、神兵、破盾有一项升满（SU.max 级）算炉火纯青
+function achUps() {
+  const m = loadMeta(), lvs = ['shuraUp', 'shuraSb', 'shuraPo'].flatMap(k => Object.values(m[k] || {}));
+  if (lvs.some(v => v > 0)) achGet('upFirst');
+  if (lvs.some(v => v >= SU.max)) achGet('upMax');
 }
 // 一局结束（战死或收兵）
 function achRunEnd() {
@@ -2106,7 +2171,7 @@ const readKey = k => { try { return JSON.parse(Store.getItem(k)) || null; } catc
 function cloudLocal() { saveMeta(true); const o = {}; for (const k of CLOUD_KEYS) { const v = readKey(k); if (v) o[k] = v; } o.prefs = readPrefs(); return o; }
 // 设置（音乐、语音、静音、选卡暂停、镜头震动、特效、攻击目标）也跟着本机备份和云存档走（玩家说每进一局都要重新设置）：
 // 网页存储被清、换了设备，找回时只补本机没有的那几项，本机已经有的不动。不参与 mergeSaves，改了设置就标记上传
-const PREF_KEYS = ['buyi-music', 'buyi-voice', 'buyi-muted', 'buyi-pickpause', 'buyi-shake', 'buyi-fx', 'buyi-glow', 'buyi-aim'];
+const PREF_KEYS = ['buyi-music', 'buyi-voice', 'buyi-muted', 'buyi-pickpause', 'buyi-shake', 'buyi-fx', 'buyi-glow', 'buyi-aim', 'buyi-fps30'];
 function readPrefs() { const o = {}; try { for (const k of PREF_KEYS) { const v = Store.getItem(k); if (v !== null) o[k] = v; } } catch (e) { /* 存储不可用时忽略 */ } return o; }
 function savePref(k, v) { try { Store.setItem(k, v); } catch (e) { /* ignore */ } cloudDirty(); }
 function restorePrefs(p) {
@@ -2897,7 +2962,25 @@ function nextEndlessBoss(avoid) {
   S.bossBag = bag.filter(id => id !== gid); round.push(gid);
   return gid;
 }
+// 叫阵：场上没有名将、上一位倒下满 SUMMON_WAIT 秒，就能把下一位名将直接叫出来（章节里本章时钟跳到他登场的时间，无尽里倒计时清零）
+const SUMMON_WAIT = 5;
+function summonTarget() {
+  if (!S || S.over || S.bossDownT == null || fighters().length) return null;
+  if (S.endless) return { endless: true };
+  if (S.chapterT) return null; // 本章名将打完了，等换章
+  const evs = chEvents(S.ch);
+  for (let i = S.evIdx; i < evs.length; i++) if (evs[i].type === 'boss') return { t: evs[i].t };
+  return null;
+}
+function summonNext() {
+  const tg = summonTarget();
+  if (!tg || S.t - S.bossDownT < SUMMON_WAIT) return;
+  S.nextBossOk = S.t;
+  if (tg.endless) S.endlessT = 0;
+  else if (tg.t > ctime()) S.chStart -= tg.t - ctime(); // 中间的伏兵、樵夫等事件照常一起触发
+}
 function director(dt) {
+  if (S.summonReq) { S.summonReq = false; summonNext(); }
   const st = D.stage;
   if (S.chapterT && S.t >= S.chapterT) nextChapter();
   jiaoDirector(); // 80 级：广宗魔坛
@@ -6127,7 +6210,7 @@ function runUlt(e, dt) {
       } else if (U.phase === 1 && U.t <= 0) {
         if (U.cells) { // 结算上一轮
           const c = U.cells.find(c => dist2(p.x, p.y, c.x, c.y) < (c.r + p.r * 0.5) ** 2);
-          if (c && c.safe) { const x = e.maxHp * u.lose; e.hp = Math.max(1, e.hp - x); dmgNumber(e.x, e.y - e.r - 20, String(Math.round(x)), '#8ad0f0', 18); addNumber(p.x, p.y - 50, '败', '#8ad0f0', 22); }
+          if (c && c.safe) { const x = e.maxHp * u.lose; e.hp = Math.max(1, e.hp - x); dmgNumber(e.x, e.y - e.r - 20, String(Math.round(x)), '#8ad0f0', 18); addNumber(p.x, p.y - 50, '败', '#8ad0f0', 22); U.bai = (U.bai || 0) + 1; }
           else { hurtPlayer(U.dmg, 'thunder', e); healBoss(e, u.gain); addNumber(p.x, p.y - 50, '胜', '#ff7a6a', 22); }
           U.cells = null;
         }
@@ -6138,7 +6221,7 @@ function runUlt(e, dt) {
           U.cells = pts.map(([x, y], i) => ({ x, y, r: u.cell, safe: safe.has(i) }));
           for (const c of U.cells) { tele({ kind: 'circle', x: c.x, y: c.y, r: c.r, life: u.tele, rgb: c.safe ? '110,190,255' : '255,90,80' }); addNumber(c.x, c.y + 6, c.safe ? '败' : '胜', c.safe ? '#8ad0f0' : '#ff8a7a', 18); }
           U.k++; U.t = u.tele;
-        } else { U.phase = 2; U.t = 0.4; }
+        } else { U.phase = 2; U.t = 0.4; if ((U.bai || 0) >= u.rounds) achGet('shibai'); } // TapTap 成就「十胜十败」：每一轮都站进了蓝格
       } else if (U.phase === 2 && U.t <= 0) ultDone(e, 0.6);
       e.kvx = e.kvy = 0;
       break;
@@ -10692,7 +10775,7 @@ function xtEyeBroken(t) {
   for (let i = 0; i < 16; i++) particle(t.x, t.y - 40, i % 2 ? '#c01818' : '#f0d8d0', 320);
   addNumber(t.x, t.y - 80, '血瞳碎了！', '#ff9a9a', 24);
   S.shake = Math.max(S.shake, 10); sfx('slam');
-  if (e && !e.dead && e.tunjing) { e.tunjing = null; e.juejing = 0; e.revived = true; e.hp = 0; killEnemy(e); }
+  if (e && !e.dead && e.tunjing) { e.tunjing = null; e.juejing = 0; e.revived = true; e.hp = 0; killEnemy(e); achGet('chuantong'); } // TapTap 成就「一箭穿瞳」
 }
 // 血瞳：浮在半空的一只血红独眼（有图用 buildings/xuetongyan.png），外面一层红光，头顶血条
 function drawXtEye(t) {
@@ -10817,6 +10900,7 @@ function jiSettle(e) {
 function bareStart(e, n) {
   e.bare = { until: S.t + MDJ.bare, n, grabT: 1.2 };
   e.atkK = MDJ.atkK;
+  if (n >= MDJ.count) achGet('huche'); // TapTap 成就「胡车儿」：一把戟全偷光
   const vl = D.voice[e.gid]; if (vl && vl.ult.bare) speak(e.gid, 'ult_bare', `“${vl.ult.bare}”`);
   banner('魔典韦 · 失戟', `${n >= MDJ.count ? '一把戟全被你偷光了' : `${n} 柄戟被你偷走了`}——他徒手扑抓、出手更快，但受到的伤害 +${Math.round(MDJ.vuln * n * 100)}%`);
   sfx('boss');
@@ -15096,7 +15180,10 @@ const ultPlain = e => !e.boss && !e.ai && !e.building && !e.lamp && !e.bag && !e
 function ultHit(u, e, sec, o = {}) {
   if (e.dead) return;
   const v = u.dps * sec + (o.extra || 0);
-  if (v > 0) hitEnemy(e, v, { raw: true, src: 'u:' + u.id, el: null, noEl: true, kb: o.kb || 0, kbAngle: o.kbAngle, color: '#e8eef8' });
+  if (v <= 0) return;
+  const boss = e.boss;
+  hitEnemy(e, v, { raw: true, src: 'u:' + u.id, el: null, noEl: true, kb: o.kb || 0, kbAngle: o.kbAngle, color: '#e8eef8' });
+  if (boss && e.dead && !S.bossList.includes(e)) achGet('ultBoss'); // 一招定乾坤：大招这一下斩了名将（打空不死的那几位不算倒下）
 }
 // 清场一个：小兵直接斩掉；精英、名将、据点吃 sec 秒输出，精英再掉 elitePct、名将再掉 pct（神魔将打折）。斩掉了返回 true
 function ultSweepOne(u, e, sec) {
@@ -15140,6 +15227,7 @@ function ultCast() {
   speak(id, 'ult', `“${U.line}”`); // 喊招（配音 voice/ult_<出身>.mp3；关了配音也有字幕）
   ULT_CAST[id](u, U, p);
   sfx('ult');
+  achUlt(id); // TapTap 成就：绝技初成、五艺皆通
 }
 // 切入：有画好的 cutins/ult_<出身>.png 就用图，没有就把出身立绘放大到眼部（和名将没有特写时一样）；不闪那一下
 function showOriginUlt(id, U) {
@@ -16242,7 +16330,7 @@ function updateBoss(e, dt) {
     case 'tele_hook': {
       e.stateT -= dt;
       if (e.stateT > e.stateMax * 0.45) e.ang = toP;
-      const T = e.hookTele; if (T) { T.x = e.x; T.y = e.y; T.a = e.ang; }
+      if (e.hookTele) for (const T of e.hookTele) { T.x = e.x; T.y = e.y; T.a = e.ang + T.hookOff; } // 暴怒时三条预警线一起跟着转
       if (e.stateT <= 0) {
         const h = g.hook, o = { len: h.len, speed: h.speed, w: h.w, dmg: e.dmg * 0.8, pull: h.pull, crush: e.dmg * h.crush };
         throwChain(e, e.ang, o);
@@ -16284,7 +16372,10 @@ function startBossAttack(e) {
     const h = g.hook;
     e.state = 'tele_hook'; e.stateT = e.stateMax = h.tele * fast;
     e.ang = angleTo(e.x, e.y, p.x, p.y);
-    e.hookTele = tele({ kind: 'line', x: e.x, y: e.y, a: e.ang, len: h.len, w: h.w * 1.5, life: e.stateT, rgb: g.ultRgb, dark: true });
+    e.hookTele = (e.enraged ? [0, -0.4, 0.4] : [0]).map(off => { // 暴怒甩三条，预警也画三条（左右偏 0.4，和 throwChain 一致）
+      const T = tele({ kind: 'line', x: e.x, y: e.y, a: e.ang + off, len: h.len, w: h.w * 1.5, life: e.stateT, rgb: g.ultRgb, dark: true });
+      T.hookOff = off; return T;
+    });
   } else if (atk === 'huima') { // 神马超「回马枪」：先拨马往回跑一段（佯退），再回身朝你刺出一枪
     e.state = 'huima_back'; e.stateT = g.huima.back; e.ang = angleTo(p.x, p.y, e.x, e.y);
   } else if (atk === 'rally') { // 神马超「号角」：亲卫少了就补满；满着就直接率军冲锋
@@ -18750,7 +18841,7 @@ function qiyuTick(dt) {
   if (S.choice || S.modal) return;
   if (dist2(p.x, p.y, q.x, q.y) < QY.R * QY.R) {
     q.standT = (q.standT || 0) + dt;
-    if (q.standT >= QY.stand) { q.standT = 0; openChoices('qiyu', q.id); }
+    if (q.standT >= QY.stand) { q.standT = 0; achQiyu(q.id); openChoices('qiyu', q.id); } // achQiyu：TapTap 成就「江湖奇遇」
   } else q.standT = Math.max(0, (q.standT || 0) - dt * 2);
 }
 function qiyuSpawn(force) {
@@ -19609,6 +19700,9 @@ function updateHud() {
   // 血条：显示正在交手的名将；只有华佗在场时，走近了才显示他的
   const fs = fighters(), boss = fs[fs.length - 1] || S.bossList.find(e => e.def.passive && dist2(e.x, e.y, S.player.x, S.player.y) < 900 * 900);
   $('bossbar').hidden = !boss;
+  { const sb = $('btn-summon'), tg = !boss && summonTarget(), left = tg ? SUMMON_WAIT - (S.t - S.bossDownT) : 0; // 叫阵按钮：倒下 5 秒内灰着倒数
+    sb.hidden = !tg;
+    if (tg) { sb.disabled = left > 0; $('summon-cd').textContent = left > 0 ? Math.ceil(left) + ' 秒后可叫阵' : '下一位名将马上来'; } }
   if (boss) {
     const twinBar = boss.def.twin && boss.twin, faceGid = twinBar ? 'molubu' : boss.gid; // 双血条：左边魔吕布、右边魔貂蝉
     if (S.faceGid !== faceGid) { S.faceGid = faceGid; $('bossface').innerHTML = window.Portrait.html('general', faceGid, { crop: true }); }
@@ -19906,7 +20000,7 @@ function snapshot() {
     v: 1, saved: Date.now(), origin: S.origin.id, t: S.t, kills: S.kills,
     ch: S.ch, chStart: S.chStart, chapterT: S.chapterT, nextBossOk: S.nextBossOk, evIdx: S.evIdx, draws: S.draws,
     endless: S.endless, endlessStart: S.endlessStart, endlessT: S.endlessT, lastBoss: S.lastBoss, bossBag: S.bossBag, bossRound: S.bossRound, qiaoDone: !!S.qiaoDone, specialDone: S.specialDone, revived: !!S.revived, adGold: !!S.adGold, gateRound: S.gateRound || 0, gateAgainAt: S.gateAgainAt || 0, shenRound: S.shenRound || 0, shenAgainAt: S.shenAgainAt || 0, zhugeRound: S.zhugeRound || 0, zhugeAgainAt: S.zhugeAgainAt || 0, mowangRound: S.mowangRound || 0, mowangAgainAt: S.mowangAgainAt || 0, guanRound: S.guanRound || 0, guanAgainAt: S.guanAgainAt || 0, guojiaRound: S.guojiaRound || 0, guojiaAgainAt: S.guojiaAgainAt || 0, caoRound: S.caoRound || 0, caoAgainAt: S.caoAgainAt || 0, jiaoRound: S.jiaoRound || 0, jiaoAgainAt: S.jiaoAgainAt || 0, moxiaRound: S.moxiaRound || 0, moxiaAgainAt: S.moxiaAgainAt || 0, mozhenRound: S.mozhenRound || 0, mozhenAgainAt: S.mozhenAgainAt || 0, maRound: S.maRound || 0, maAgainAt: S.maAgainAt || 0, zyRound: S.zyRound || 0, zyAgainAt: S.zyAgainAt || 0, mdwRound: S.mdwRound || 0, mdwAgainAt: S.mdwAgainAt || 0,
-    achKills: S.achKills || 0, achBuilt: S.achBuilt || [], revivedAt: S.revivedAt, jxKills: S.jxKills || 0,
+    achKills: S.achKills || 0, achBuilt: S.achBuilt || [], revivedAt: S.revivedAt, jxKills: S.jxKills || 0, bossDownT: S.bossDownT,
     player: { level: p.level, xp: p.xp, hp: p.hp },
     weapons: S.weapons.map(w => ({ id: w.id, lv: w.lv })), skills: S.skills.map(s => ({ id: s.id, lv: s.lv })),
     passives: S.passives, elements: S.elements, shenbing: S.shenbing.map(s => ({ gid: s.gid, lv: s.lv, parts: s.parts })), // parts：融合神兵是哪几件并成的
@@ -19951,7 +20045,7 @@ function continueRun() {
   newState(r.origin);
   const p = S.player;
   for (const k of ['t', 'kills', 'ch', 'chStart', 'chapterT', 'nextBossOk', 'evIdx', 'draws', 'endless', 'endlessStart', 'endlessT', 'lastBoss', 'bossBag', 'bossRound',
-    'passives', 'elements', 'bonus', 'blessings', 'allyPower', 'defeated', 'sbPity', 'goldRun', 'dmgBy', 'dmgT0', 'healBy', 'adRerolls', 'shibieT0', 'caiN', 'terrSeed', 'terrSeen', 'qy', 'qyNext', 'qyLast', 'qyWx', 'qyBook', 'qyCharm', 'startDmg', 'xpMul', 'forgeReady', 'pendingLevels', 'eliteT', 'buildingT', 'ultT', 'qiaoDone', 'specialDone', 'revived', 'adGold', 'gateRound', 'gateAgainAt', 'shenRound', 'shenAgainAt', 'zhugeRound', 'zhugeAgainAt', 'mowangRound', 'mowangAgainAt', 'guanRound', 'guanAgainAt', 'guojiaRound', 'guojiaAgainAt', 'caoRound', 'caoAgainAt', 'jiaoRound', 'jiaoAgainAt', 'moxiaRound', 'moxiaAgainAt', 'mozhenRound', 'mozhenAgainAt', 'maRound', 'maAgainAt', 'zyRound', 'zyAgainAt', 'mdwRound', 'mdwAgainAt', 'achKills', 'achBuilt', 'revivedAt', 'jxKills', 'noRank', 'shura', 'endlessPick', 'smiteT', 'dpsSaved', 'shuraGa', 'soulRun', 'fuseNo', 'fuseAsk', 'orders', 'orderT']) if (r[k] !== undefined) S[k] = r[k];
+    'passives', 'elements', 'bonus', 'blessings', 'allyPower', 'defeated', 'sbPity', 'goldRun', 'dmgBy', 'dmgT0', 'healBy', 'adRerolls', 'shibieT0', 'caiN', 'terrSeed', 'terrSeen', 'qy', 'qyNext', 'qyLast', 'qyWx', 'qyBook', 'qyCharm', 'startDmg', 'xpMul', 'forgeReady', 'pendingLevels', 'eliteT', 'buildingT', 'ultT', 'qiaoDone', 'specialDone', 'revived', 'adGold', 'gateRound', 'gateAgainAt', 'shenRound', 'shenAgainAt', 'zhugeRound', 'zhugeAgainAt', 'mowangRound', 'mowangAgainAt', 'guanRound', 'guanAgainAt', 'guojiaRound', 'guojiaAgainAt', 'caoRound', 'caoAgainAt', 'jiaoRound', 'jiaoAgainAt', 'moxiaRound', 'moxiaAgainAt', 'mozhenRound', 'mozhenAgainAt', 'maRound', 'maAgainAt', 'zyRound', 'zyAgainAt', 'mdwRound', 'mdwAgainAt', 'achKills', 'achBuilt', 'revivedAt', 'jxKills', 'bossDownT', 'noRank', 'shura', 'endlessPick', 'smiteT', 'dpsSaved', 'shuraGa', 'soulRun', 'fuseNo', 'fuseAsk', 'orders', 'orderT']) if (r[k] !== undefined) S[k] = r[k];
   setShura(S.shura);
   S.weapons = r.weapons.map(w => ({ id: w.id, lv: w.lv, t: 0.3 }));
   S.skills = r.skills.map(s => ({ id: s.id, lv: s.lv, t: 1 }));
@@ -20164,6 +20258,7 @@ $('ups-detail').addEventListener('click', e => {
   renderUps(msg); $('ups-list').scrollTop = y; $('ups-detail').scrollTop = dy;
   if (open) { const d = $('ups-detail').querySelector('details'); if (d) d.open = true; }
   if (!msg) { const nb = $('ups-detail').querySelector(`[data-up="${b.dataset.up}"]`); if (nb) nb.focus(); sfx(t === 'c' || t === 'k' ? 'level' : 'pick'); }
+  if (!msg && t !== 'pick' && t !== 'x') { achGet('upFirst'); achUps(); } // TapTap 成就：精兵强将、炉火纯青（换魔血神魂、带上卸下神魔技不算升级）
 });
 function closeCodex() { $('codex').hidden = true; $('title').hidden = false; }
 
@@ -20237,6 +20332,7 @@ function showEnd() {
 
 function togglePause() {
   if (!S || S.over) return;
+  joyReset(); // 摇杆要是卡住了（抬手没送到），暂停 / 继续一下就好
   if (S.paused) { S.paused = false; $('pause').hidden = true; forgetView = false; $('levelup').classList.remove('under-pause'); return; }
   if (S.modal) return;
   S.paused = true;
@@ -20416,6 +20512,7 @@ $('btn-smj').addEventListener('pointerdown', e => { e.stopPropagation(); e.preve
 $('btn-smj').addEventListener('contextmenu', e => e.preventDefault());
 $('btn-ult').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); if (S && !S.over && S.ultOn) S.ultReq = true; }); // 出身大招
 $('btn-ult').addEventListener('contextmenu', e => e.preventDefault());
+$('btn-summon').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); if (S && !S.over) S.summonReq = true; }); // 叫阵：下一位名将马上来
 // 选择栏的「收起 / 展开」：和选项卡一样，触屏在手指抬起时生效（一根手指按着摇杆时另一根点，浏览器常常不发 click）
 // 触屏抬起时已经切过了，紧跟着来的 click 不再切一次；切完把焦点拿掉，免得之后按空格闪现又把它按了
 {
@@ -20537,6 +20634,10 @@ $('btn-glow').addEventListener('click', () => {
   savePref('buyi-glow', glowMode); glowLabel();
 });
 glowLabel();
+// 省电：关 ↔ 开（30 帧）
+const fpsLabel = () => { $('btn-fps').textContent = `省电：${fps30 ? '开（30 帧）' : '关'}`; };
+$('btn-fps').addEventListener('click', () => { fps30 = !fps30; savePref('buyi-fps30', fps30 ? '1' : '0'); fps.slowT = 0; fpsLabel(); });
+fpsLabel();
 // 从本机备份 / 云存档补回设置之后（见 restorePrefs）：重新读一遍，按钮文字和音乐跟着变
 function applyPrefs() {
   try {
@@ -20544,10 +20645,11 @@ function applyPrefs() {
     pickPause = Store.getItem('buyi-pickpause') === '1'; shakeOn = Store.getItem('buyi-shake') !== '0';
     fxMode = ['full', 'lite'].includes(Store.getItem('buyi-fx')) ? Store.getItem('buyi-fx') : 'auto';
     const gm = Store.getItem('buyi-glow'); if (GLOW_MODES.some(m => m[0] === gm)) glowMode = gm;
+    fps30 = Store.getItem('buyi-fps30') === '1';
     const a = Store.getItem('buyi-aim'); if (AIM_MODES.some(m => m[0] === a)) aimMode = a;
   } catch (e) { return; }
   $('btn-sound').textContent = muted ? '静' : '声';
-  audioLabels(); aimLabel(); fxLabel(); glowLabel(); fxRes(); Music.refresh();
+  audioLabels(); aimLabel(); fxLabel(); glowLabel(); fpsLabel(); fxRes(); Music.refresh();
 }
 // 收兵结算：不用非得战死，随时结束这一局，照常结算金币、纪录和排行榜（点两下确认，免得误触）
 let retreatT = 0;
@@ -20594,7 +20696,7 @@ function hookTap() {
   if (!tap || tapHooked) return;
   tapHooked = true;
   try {
-    if (tap.onHide) tap.onHide(() => { dbg('onHide'); hiddenAt = hiddenAt || performance.now(); adHid = true; saveLeave(); });
+    if (tap.onHide) tap.onHide(() => { dbg('onHide'); hiddenAt = hiddenAt || performance.now(); adHid = true; joyReset(); saveLeave(); });
     if (tap.onShow) tap.onShow(() => { dbg('onShow'); if (!tap.onHide) hiddenAt = hiddenAt || 1; backToFront(); }); // 没有 onHide 的老容器：照旧每次都重建
   } catch (e) { /* ignore */ }
 }
@@ -22212,7 +22314,7 @@ const fps = { ema: 1 / 60, slowT: 0 };
 function watchFps(raw) {
   if (fxMode !== 'auto' || autoLite || raw <= 0 || raw > 0.25) return; // 切后台回来那一帧不算
   fps.ema += (raw - fps.ema) * 0.05;
-  fps.slowT = fps.ema > 1 / 40 ? fps.slowT + raw : 0;
+  fps.slowT = fps.ema > (fps30 ? 1 / 24 : 1 / 40) ? fps.slowT + raw : 0; // 开了省电（30 帧）时 24 帧以下才算卡
   if (fps.slowT > 4) {
     autoLite = true; fxLabel(); fxRes();
     try { Store.setItem('buyi-fx-auto', '1'); } catch (e) { /* ignore */ }
@@ -22241,8 +22343,12 @@ addEventListener('error', e => caught(e.error || e.message, '页面'));
 addEventListener('unhandledrejection', e => caught(e.reason, '异步'));
 // 结算页、暂停页：战场不动了，画到不再抖就停（满屏特效时不再每帧占着显卡）；画布尺寸变了（转屏、改窗口会清空画布）再画一次
 let stillAt = '';
+let fpsDrawn = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  // 省电：离上一次画不到 28 ms 就跳过这一帧（60 Hz 隔一帧画一次，90/120 Hz 隔两三帧），last 不动，下一帧按真实间隔算
+  if (fps30 && now - fpsDrawn < 28 && now >= fpsDrawn) return;
+  fpsDrawn = now;
   const t0 = performance.now();
   if (now - last > 150 && last && document.visibilityState === 'visible') dbg('卡帧', Math.round(now - last) + 'ms');
   dbgTick(now);

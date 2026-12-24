@@ -89,6 +89,14 @@ button:focus-visible, .card:focus-visible { outline: 2px solid var(--gold); outl
 #btn-smj .ico { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; transform: scale(1.14); }
 #btn-smj span { position: absolute; left: 0; right: 0; bottom: 3px; z-index: 1; font-family: var(--body); font-size: 11px; color: #f0d8c0; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
 /* 出身大招按钮：跟在神魔技左边（位置在 updateHud 里算），淡银边、墨色底；还没画大招图标时铺出身头像 */
+#btn-summon { position: absolute; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 150px); pointer-events: auto; /* 放上面：下面是拇指拖摇杆的地方，免得误触 */
+  display: flex; flex-direction: column; align-items: center; padding: 6px 22px 5px; border-radius: 10px; border: 1.5px solid rgba(232,190,110,.9);
+  background: linear-gradient(180deg, rgba(120,30,22,.92), rgba(70,14,12,.92)); color: #ffe7b8; font-family: var(--display); cursor: pointer;
+  box-shadow: 0 0 10px rgba(230,150,70,.45), 0 2px 6px rgba(0,0,0,.5); }
+#btn-summon[hidden] { display: none; }
+#btn-summon b { font-size: 18px; letter-spacing: 6px; text-indent: 6px; }
+#btn-summon span { font-family: var(--body); font-size: 11px; opacity: .85; }
+#btn-summon:disabled { filter: grayscale(.85) brightness(.75); box-shadow: 0 2px 6px rgba(0,0,0,.5); cursor: default; }
 #btn-ult { position: absolute; width: 52px; height: 52px; border-radius: 50%; pointer-events: auto; border: 2px solid rgba(220,228,240,.85); color: #f3f6fb; font-family: var(--display);
   font-size: 22px; line-height: 1; padding: 0; --cd: 0; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   overflow: hidden; background: rgba(36,40,52,.7); box-shadow: 0 0 8px rgba(200,215,240,.3); }
@@ -631,6 +639,7 @@ img.art-face { position: absolute; display: block; max-width: none; height: auto
     <div id="vline" aria-live="polite"><b id="vl-name"></b><span id="vl-text"></span></div>
     <button id="btn-blink" aria-label="闪现（空格）；长按可拖动" title="闪现：空格 / Shift；长按可拖动位置"><b>闪</b><span id="blink-cd"></span></button>
     <button id="btn-smj" hidden aria-label="神魔技（E）" title="神魔技：E"><b id="smj-ic"></b><span id="smj-cd"></span></button>
+    <button id="btn-summon" hidden aria-label="叫阵：下一位名将马上来"><b>叫阵</b><span id="summon-cd"></span></button>
     <button id="btn-ult" hidden aria-label="大招（Q）" title="大招：Q"><b id="ult-ic"></b><span id="ult-cd"></span></button>
     <div id="tip">攻击全自动 · 专心走位</div>
   </div>
@@ -733,6 +742,7 @@ img.art-face { position: absolute; display: block; max-width: none; height: auto
       <button class="btn" id="btn-shake">镜头震动：开</button>
       <button class="btn" id="btn-fx">特效：自动</button>
       <button class="btn" id="btn-glow">光效：完整</button>
+      <button class="btn" id="btn-fps">省电：关</button>
       <button class="btn" id="btn-stats">查看属性</button>
       <button class="btn" id="btn-report">查看战报</button>
       <button class="btn" id="btn-forget">遗忘兵器技能</button>
