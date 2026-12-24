@@ -847,6 +847,8 @@ function newState(originId) {
     zyWind: null, zyGale: null, zyWall: null, zyWhirls: [], zyChains: [], zyWaves: [], zyFws: [], zyNoteHit: -1, zyTf: null, zyFeathers: [], // zyTf：朱雀天火（翼影、天火）；zyFeathers：投火后飞散的火羽
     // 神周瑜：东风、狂风、火墙、火旋风、火船铁索；赤壁焚江剑的火浪、赤壁东风的火旋风；顾曲的音最后一次打中你的时间
     czSteps: null, czPot: null, czTigers: [], czLuo: [], caiN: 0, // 曹植：七步成诗的脚印、相煎何急的大釜；绣虎笔的墨虎、洛神赋的洛神；才高八斗数到第几次升级
+    mdwJi: [], mdwFlail: null, mdwBanner: null, mdwLunge: null, mdwHold: null, mdwBodies: [], mdwPalms: [], mdwChains: [], mdwXzs: [], mdwTold: false, sdbdCd: 0, sdbdT: 0, // 魔典韦：双戟、飞锤、牙门大旗、扑抓、被举着、扔出来的兵；恶来扑擒的巨手、宛城魔戟、挟贼为兵；死而不倒（宝物）的冷却和翻倍到几时
+    lsMap: null, lsLend: null, lsZones: [], lsMaps: [], // 鲁肃：榻上策的天下图、借给你的荆州；借荆州（技能）的圈、天下图（神兵）
     skyBlade: null, guanCracks: [], wenjiu: null, timeStop: 0, guanWaves: [], guanBlack: -9, flood: null, smjPhantom: null, // 神关羽：天刀、刀落处的地裂、温酒斩（时间静止到几时）、法相的威压圈、显圣那一黑、水淹七军；神魔技「武圣显灵」的法相
     ult: null, ultOn: ultOpen(origin.id), ultT: D.ult.first, ultReq: false, ultDimT: 0, ink: null, // 出身大招：正在放的那一招、这一局能不能放（三件军需都 9 级）、下次能放的时刻；书生的墨阵
     smj: smjLoadout(), smjReq: false, smjZone: null, smjDrT: 0, smjDr: 0, // 神魔技：这一局带的哪个（几级、冷却）；八阵图的阵；七探冲刺中的减伤
@@ -1021,9 +1023,14 @@ function hitEnemy(e, base, opts) {
     dmg *= 1 - S.jwPass.u.outside;
     if (S.t - (e.sealMsgT || -9) > 1.2) { e.sealMsgT = S.t; addNumber(e.x, e.y - e.r * 2.6, `关墙挡着 · 伤害 -${Math.round(S.jwPass.u.outside * 100)}% · 从关门过去`, '#c8f8e0', 15); }
   }
+  if (e.bare) dmg *= 1 + MDJ.vuln * e.bare.n;          // 魔典韦失戟：徒手时多受伤害（偷走几柄算几份）
+  if (!RAW && S.passives.elaiyin) { const N = D.passives.elaiyin.near, d = Math.hypot(e.x - p.x, e.y - p.y); if (d < N.R) dmg *= 1 + N.max * (1 - d / N.R); } // 恶来魔印：敌人离你越近越痛
+  if (!RAW && S.t < S.sdbdT) dmg *= 1 + D.passives.sidaobudao.stand.dmg; // 死而不倒（宝物）：撑着的几秒伤害翻倍
+  if (!RAW && (S.lsLend || S.lsZones.length)) { const k = lsBuff(); if (k) dmg *= 1 + k; } // 借荆州：站在荆州里伤害提高
   const CF = campFxOf(e);
   if (CF && !RAW) dmg *= 1 + CF.dmg;                  // 封神 / 入魔：对神魔将的伤害加成
   dmg = Math.max(1, Math.round(dmg * rand(0.92, 1.08)));
+  if (e.stand) { standHit(e, dmg); return; } // 魔典韦死而不倒：只记近身打的伤害，打够了才倒下
   if (e.lamp) { // 七星灯「灯焰护体」：你得走到灯跟前（near 以内）才打得动，一秒里最多掉自己血量的 cap——远程招站着不动打不灭，要沿着北斗一盏一盏跑过去
     if (dist2(e.x, e.y, p.x, p.y) > WL.lamps.near ** 2) { if (S.t - (e.sealMsgT || -9) > 0.8) { e.sealMsgT = S.t; addNumber(e.x, e.y - e.r * 3, '灯焰护体 · 走近些', '#ffe08a', 14); } return; }
     if (!(S.t - (e.capT || -9) < 1)) { e.capT = S.t; e.capTaken = 0; }
@@ -1094,7 +1101,7 @@ function hitEnemy(e, base, opts) {
     e.shieldHitT = S.t;
     if (e.shield > 0) {
       armored = true;
-      const pl = e.boss ? shuraPoLv(e.gid) : 0, sm = (CF ? CF.shield : 1) * (1 + SU.po * pl), ab = Math.min(e.shield, dmg * sm); // 封神 / 入魔「破护」、名将升级「破盾」：打护盾更狠
+      const pl = e.boss ? shuraPoLv(e.gid) : 0, sm = (CF ? CF.shield : 1) * (1 + SU.po * pl) * (opts && opts.shieldK || 1), ab = Math.min(e.shield, dmg * sm); // 封神 / 入魔「破护」、名将升级「破盾」：打护盾更狠
       e.shield -= ab; e.hp -= dmg - ab / sm;
       if (pl && e.shield > 0 && !(S.t - (e.poT || -9) < 1)) { // 破盾「碎盾」：每秒最多一次，额外削掉他最大生命的一截，只扣护盾（盾不够就扣到 0，不溢到血上）
         e.poT = S.t;
@@ -1429,6 +1436,7 @@ function hurtPlayer(amount, el = atkEl, src = atkSrc) {
   if (S.passives.moyin) amount *= 1 + D.passives.moyin.hurt; // 无双魔印：受到的伤害增加
   if (S.passives.tiangongyin) amount *= 1 + D.passives.tiangongyin.hurt; // 天公魔印：同上
   if (S.passives.ganglieyin) amount *= 1 + D.passives.ganglieyin.hurt; // 刚烈魔印：同上
+  if (S.passives.elaiyin) amount *= 1 + D.passives.elaiyin.hurt; // 恶来魔印：同上
   if (S.xzK) amount *= 1 - S.xzK;                           // 信众（物品）：身边敌人越多越抗打
   if (S.t < S.smjDrT) amount *= 1 - S.smjDr;                // 神魔技「七探」：冲刺中减伤（不是无敌）
   if (S.t < S.sanceT) amount *= 1 - S.sanceDr;              // 三策「下策」：退守时减伤
@@ -1495,7 +1503,7 @@ function lastStand() {
   const p = S.player;
   if (p.hp <= 0 && S.t < S.guardUntil) { p.hp = 1; return true; } // 绝境的几秒里一直不倒，这期间别的不再触发
   if (p.hp <= 0 && S.qyCharm > 0) { S.qyCharm--; p.hp = 1; p.iframes = Math.max(p.iframes, 1.2); addNumber(p.x, p.y - 50, '护身符 · 挡下一劫', '#8ef0a0', 20); screenFlash('140,230,160', 0.25); return true; } // 奇遇「游方郎中」的护身符
-  const ready = [bloodRage, feignDeath, dragonGuard, starGuard].filter(f => f(true));
+  const ready = [bloodRage, feignDeath, dragonGuard, starGuard, standDead].filter(f => f(true)); // standDead：死而不倒（魔典韦的物品）
   return ready.length > 0 && ready[Math.floor(Math.random() * ready.length)]();
 }
 // 啖睛（夏侯惇的物品）：生命跌破一定比例时回一大截血，并狂暴几秒（伤害、移速提高），有冷却。check：只看现在能不能触发
@@ -1563,6 +1571,7 @@ function killEnemy(e) {
   if (e.def && e.def.dongfeng && zyDown(e)) return; // 神周瑜既生瑜，何生亮：冲杀完、跪过地才打得死
   if (e.zyShip) zyShipBoom(e); // 火船被打爆：炸开一团火，铁索断
   if (e.def && e.def.xuetong && moxiaDown(e)) return; // 魔夏侯惇啖睛化魔：第一次打空不死
+  if (e.def && e.def.wancheng && mdwDown(e)) return; // 魔典韦死而不倒：第一次打空不倒
   if (e.def && e.def.mozhen && mozhenDown(e)) return; // 魔甄姬魔血尽 · 化蛇：第一次打空不死
   e.dead = true;
   if (e.tomb) { tombBroken(e); return; } // 司马懿的疑冢：不算杀敌、不掉东西
@@ -1577,6 +1586,7 @@ function killEnemy(e) {
   if (e.coreOf) { gearCoreBroken(e); return; } // 黄月英的机关枢纽：同上，打碎了机关城塌掉
   if (e.tome) { tomeBroken(e); return; }       // 吕蒙的兵书：同上
   if (e.grain) { grainBroken(e); return; } // 袁绍的乌巢粮囤：同上，烧了他晕住、多受伤害
+  if (e.qun) { qunBroken(e); return; }     // 鲁肃指囷相赠的粮囷：同上，打碎了米变成回血的粮袋
   if (e.possess) possessKilled(e); // 天公附体的黄天力士：提前打死不炸，掉一碗符水
   if (e.qySiege) qiuyuanKill();   // 奇遇「百姓求援」：围村的乱兵
   if (e.qyTomb) gumuKill();       // 奇遇「古墓」：守墓精英
@@ -1656,6 +1666,7 @@ function onBossDeath(e) {
   if (g.xiliang) { maDefeated(e); return; } // 神马超：神威银枪小概率掉
   if (g.dongfeng) { zyDefeated(e); return; } // 神周瑜：赤壁焚江剑小概率掉
   if (g.xuetong) { moxiaDefeated(e); return; } // 魔夏侯惇：血瞳魔刃小概率掉
+  if (g.wancheng) { mdwDefeated(e); return; } // 魔典韦：宛城魔戟小概率掉
   if (g.mozhen) { mozhenDefeated(e); return; } // 魔甄姬：九曲蛇骨笛小概率掉
   if (g.mojiao) { mojiaoDefeated(e); return; } // 魔张角：黄天魔诏小概率掉
   for (const o of S.enemies) if (o.pot && o.pot.boss === e) { o.dead = true; smoke(o.x, o.y - 16, 4, '60,90,60', 12, 14, 0.7); } // 药鼎跟着散掉
@@ -1757,6 +1768,11 @@ function onBuildingDestroyed(e) {
   else if (rw.type === 'moxia') { // 血瞳营：魔夏侯惇现身
     S.specialDone[e.bid] = true;
     later(1.2, () => spawnMoxia(e.x, e.y + 20));
+    msg = rw.msg;
+  }
+  else if (rw.type === 'moduan') { // 宛城魔营：魔典韦现身
+    S.specialDone[e.bid] = true;
+    later(1.2, () => spawnMdw(e.x, e.y + 20));
     msg = rw.msg;
   }
   else if (rw.type === 'mozhen') { // 洛水魔渊：魔甄姬现身
@@ -2582,6 +2598,7 @@ function addXp(v) {
     p.xpNext = xpFor(p.level);
     S.pendingLevels++;
     if ((S.passives.laodang && p.level % 10 === 0) || (S.passives.laoniu && p.level % 5 === 0)) recomputeStats(); // 老当益壮：每 10 级伤害再涨一截；老牛：每 5 级生命再涨一截
+    if (S.passives.zhiqun && p.level % D.passives.zhiqun.grain.every === 0) zhiqunDrop(); // 指囷：每 5 级脚边送一袋粮
     // 升级：脚下金色光柱
     S.effects.push({ kind: 'levelup', x: p.x, y: p.y, life: 1.1, max: 1.1 });
     embers(p.x, p.y, 16, '255,215,130', 70, 160, 6, 1);
@@ -2859,7 +2876,7 @@ function runEvent(ev) {
   }
 }
 // 藏在剧情建筑里的名将：西凉营地的马超、乔府的大乔小乔、孤冢的司马懿（从 data.js 的建筑奖励里找出来）
-const HIDDEN_GENERALS = new Set(Object.values(D.buildings).flatMap(b => !b.reward ? [] : b.reward.type === 'general' ? [b.reward.gid] : b.reward.type === 'qiao' ? ['daqiao', 'xiaoqiao'] : b.reward.type === 'twins' ? b.reward.gids : b.reward.type === 'shen' || b.reward.type === 'mowang' || b.reward.type === 'mojiao' || b.reward.type === 'moxia' || b.reward.type === 'mozhen' ? [b.reward.gid] : []));
+const HIDDEN_GENERALS = new Set(Object.values(D.buildings).flatMap(b => !b.reward ? [] : b.reward.type === 'general' ? [b.reward.gid] : b.reward.type === 'qiao' ? ['daqiao', 'xiaoqiao'] : b.reward.type === 'twins' ? b.reward.gids : b.reward.type === 'shen' || b.reward.type === 'mowang' || b.reward.type === 'mojiao' || b.reward.type === 'moxia' || b.reward.type === 'mozhen' || b.reward.type === 'moduan' ? [b.reward.gid] : []));
 // 无尽里能轮到的名将：不出手的华佗、双将、神魔将不进；藏在建筑里的（马超、大小乔、司马懿、蔡文姬）这一局见过面才进
 const endlessIds = () => Object.keys(D.generals).filter(id => { const g = D.generals[id]; return !g.passive && !g.twin && !g.shen && !g.wolong && !g.camp && (!HIDDEN_GENERALS.has(id) || S.seen[id]); });
 function shuffled(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -2894,6 +2911,7 @@ function director(dt) {
   maDirector(); // 200 级：潼关
   zyDirector(); // 210 级：三江水寨
   moxiaDirector(); // 120 级：血瞳营
+  mdwDirector(); // 140 级：宛城魔营
   mozhenDirector(); // 100 级：洛水魔渊
   const c = chap(), ct = ctime(), evs = S.endless ? null : chEvents(S.ch);
   // 本章事件：武将要等上一名倒下、并且隔一小会儿才登场
@@ -3310,7 +3328,7 @@ function weaponTick(w, def, L, dt, p) {
         break;
       }
       case 'projectile': {
-        const shoot = a => S.proj.push({ kind: 'arrow', x: p.x, y: p.y, vx: Math.cos(a) * L.speed, vy: Math.sin(a) * L.speed, r: 5, dmg: L.dmg, pierce: L.pierce, life: arrowLife(L.speed), hit: new Set(), kb: 60, far: L.far, x0: p.x, y0: p.y }); // far：落日弓飞得越远伤害越高
+        const shoot = a => S.proj.push({ kind: 'arrow', x: p.x, y: p.y, vx: Math.cos(a) * L.speed, vy: Math.sin(a) * L.speed, r: 5, dmg: L.dmg, pierce: L.pierce, life: arrowLife(L.speed), hit: new Set(), kb: 60, far: L.far, x0: p.x, y0: p.y, grow: L.grow, growMax: L.growMax, shieldK: L.shieldK, pn: 0 }); // far：落日弓飞得越远伤害越高
         if (w.chainN > 0 && (w.chainT -= dt) <= 0) { // 连珠箭：朝这一轮瞄的目标接着连射；目标没了就沿原来那条线
           w.chainN--; w.chainT = D.aim.chainGap;
           const c = w.chainTgt;
@@ -4232,6 +4250,24 @@ function updateSkills(dt) {
         sfx('swing');
         break;
       }
+      case 'grabSlam': { // 恶来扑擒（魔典韦）：地里伸出一只魔气巨手，攥住射程里最壮的敌人摔下（名将定身、小兵晕住），旁边的被震开
+        s.t -= dt; if (s.t > 0) break;
+        const R = L.range * p.areaMul;
+        let best = null, bv = -1;
+        near(p.x, p.y, R + 48, e => { if (e.dead || e.building || untargetable(e) || dist2(p.x, p.y, e.x, e.y) > R * R) return; const v = (e.boss ? 1e9 : e.ai ? 1e8 : 0) + e.hp; if (v > bv) { bv = v; best = e; } });
+        if (!best) { s.t = 0.3; break; }
+        s.t = L.cd * p.cdMul;
+        S.mdwPalms.push({ e: best, x: best.x, y: best.y, t: 0, T: 0.35, L });
+        sfx('pick');
+        break;
+      }
+      case 'lendZone': { // 借荆州（鲁肃）：脚下借一块荆州，站在里面伤害提高、回血；到期满圈落箭
+        s.t -= dt; if (s.t > 0) break;
+        s.t = L.cd * p.cdMul;
+        S.lsZones.push({ x: p.x, y: p.y, r: L.r * p.areaMul, until: S.t + L.dur, L });
+        sfx('pick');
+        break;
+      }
       case 'turncoat': { // 反骨（魏延）：身边最近的几个小兵倒戈，替你打一阵（同神魔技「魅惑」的倒戈兵）
         s.t -= dt; if (s.t > 0) break;
         const pool = [];
@@ -4606,6 +4642,9 @@ function runUlt(e, dt) {
   switch (u.type) {
     // 神周瑜：周郎顾曲、火船连环、樯橹灰飞、东风火旋（见「三江水寨：神周瑜」）
     case 'zyMelody': case 'zyFireships': case 'zyFireWall': case 'zyGale': case 'zyHeavenFire': zyUlt(e, U, u, dt, DMG, rgb); break;
+    // 魔典韦：挟贼为兵、恶来扑擒、一手擎旗（见「宛城魔营：魔典韦」）；鲁肃：榻上策、借荆州、指囷相赠（见「鲁肃 · 榻上策」）
+    case 'mdwFlail': case 'mdwGrab': case 'mdwBanner': mdwUlt(e, U, u, dt, DMG, rgb); break;
+    case 'lsMap': case 'lsLend': case 'lsGrain': lsUlt(e, U, u, dt, DMG, rgb); break;
     // 冲锋类：吕布骑赤兔三连冲、张飞长距离突刺、赵云七进七出
     case 'mountDash': case 'lanceDash': case 'sevenDash': {
       if (U.phase === 0) {
@@ -10355,11 +10394,13 @@ function updateJM(dt) {
   updateMZ(dt); // 魔甄姬
   updateGL(dt); // 甘宁、吕蒙
   updateCZ(dt); // 曹植
+  updateMDW(dt); // 魔典韦
+  updateLS(dt); // 鲁肃
   if (S.mxBashi && (S.mxBashi.boss.dead || !S.mxBashi.boss.ult)) S.mxBashi = null;
   if (S.mxBlind && (S.mxBlind.boss.dead || !S.mxBlind.boss.ult)) S.mxBlind = null;
 }
-function drawJMUnder() { drawJwPass(); drawXtGaze(); drawBashi(); drawArrowBacks(); drawXSUnder(); drawHYUnder(); drawMZUnder(); drawGLUnder(); drawCZUnder(); }
-function drawJMOver() { drawJwCage(); drawCageTraps(); drawSbSweeps(); drawTong(); drawXSOver(); drawHYOver(); drawGLOver(); drawCZOver(); }
+function drawJMUnder() { drawJwPass(); drawXtGaze(); drawBashi(); drawArrowBacks(); drawXSUnder(); drawHYUnder(); drawMZUnder(); drawGLUnder(); drawCZUnder(); drawMDWUnder(); drawLSUnder(); }
+function drawJMOver() { drawJwCage(); drawCageTraps(); drawSbSweeps(); drawTong(); drawXSOver(); drawHYOver(); drawGLOver(); drawCZOver(); drawMDWOver(); drawLSOver(); }
 
 // —— 姜维 · 铁笼山 ——
 // 每帧：把你关在笼里（闪现出去也被拽回来）；锈栏打断后口子那一段能走出去，走出去就不管了。笼外每隔一会儿四面射来弩箭
@@ -10700,6 +10741,761 @@ function moxiaDefeated(e) {
   screenFlash('235,90,90', 0.3);
   campShenbing(e, 'moxiahoudun'); // 神兵小概率掉（11-20 起不再必掉），掉了三选一里多一张金卡
   campGain('mo', CU.win); // 魔血：封神用
+}
+
+// ============ 宛城魔营：魔典韦（2026-12-17） ============
+// 盗戟（S.mdwJi：飞出去、插在地上的一把戟；e.jiLeft 还有几柄没着落、e.jiStolen 被你偷了几柄；e.bare 徒手）、死而不倒（e.stand）；
+// 大招：挟贼为兵（S.mdwFlail 两个飞锤，扔出去的兵在 S.mdwBodies）、恶来扑擒（S.mdwLunge 一次扑抓，S.mdwHold 你被举着）、一手擎旗（S.mdwBanner）。
+// 掉的：恶来扑擒（技能，S.mdwPalms）、宛城魔戟（神兵，S.mdwChains）、挟贼为兵（神魔技，S.mdwXzs）、死而不倒（宝物，standDead）、恶来魔印（hitEnemy、hurtPlayer 里乘）。
+// 场上的事都在 updateMDW 里走（updateJM 调），画在 drawMDWUnder / drawMDWOver
+const MDW = D.wancheng, MDJ = MDW.ji, MDS = MDW.stand;
+const mdwOf = () => S.bossList.find(b => b.def.wancheng && !b.dead);
+const mdwDmg = (e, k, share) => Math.max(e.dmg * k, S.endless ? S.player.maxHp * LT.campUlt * share : 0); // 不是大招的招：无尽里也至少掉你生命上限的一截
+// 每帧（updateBoss 里调）：死而不倒时照常追打；徒手时隔一阵扑抓；戟在外面就走过去拔；手里有戟就隔一阵掷戟。返回 true 表示这一帧不走普通名将的逻辑
+function mdwTick(e, dt) {
+  if (e.stand) { standTick(e); return false; }
+  if (e.bare && S.t >= e.bare.until) bareEnd(e);
+  if (e.rootT > S.t || e.ult) return false;
+  if (S.mdwLunge && S.mdwLunge.boss === e) { e.kvx = e.kvy = 0; return true; } // 扑抓中：怎么扑归 updateLunge 管
+  if (e.bare) {
+    if ((e.bare.grabT -= dt) <= 0) { e.bare.grabT = MDJ.grabEvery; mdwLunge(e, { palmR: MDJ.grabR, tele: MDJ.grabTele, lead: 0.3, leapSp: 1400, hold: 0.4, stun: MDJ.grabStun, dmg: mdwDmg(e, MDJ.grabDmg, 0.5) }); return true; }
+    return false;
+  }
+  const out = S.mdwJi.filter(j => j.boss === e && !j.gone);
+  if (out.length) { // 戟在外面：还在飞就站着，插下了就走过去拔（这时不出招）
+    e.kvx = e.kvy = 0;
+    if (out.some(j => j.flying)) return true;
+    let j = out[0], bd = Infinity;
+    for (const o of out) { const d = dist2(e.x, e.y, o.x, o.y); if (d < bd) { bd = d; j = o; } }
+    const d = Math.sqrt(bd);
+    if (d < MDJ.pickR) jiBack(j, true);
+    else { const k = Math.min(1, e.speed * MDJ.fetch * dt / d); e.x += (j.x - e.x) * k; e.y += (j.y - e.y) * k; }
+    return true;
+  }
+  if (e.state === 'chase') {
+    e.jiT = (e.jiT === undefined ? MDJ.first : e.jiT) - dt;
+    if (e.jiT <= 0) { e.jiT = MDJ.every; throwJi(e); return true; }
+  }
+  return false;
+}
+// 掷戟：count 柄短戟呈扇形朝你掷过来（正中一柄对准你，先亮线），飞过你再插进地里
+function throwJi(e) {
+  const p = S.player, a0 = angleTo(e.x, e.y, p.x, p.y), len = clamp(Math.hypot(p.x - e.x, p.y - e.y) + MDJ.past, 280, 900), dmg = mdwDmg(e, MDJ.dmg, 0.5);
+  const n = MDJ.count;
+  e.jiLeft = n; e.jiStolen = 0;
+  for (let i = 0; i < n; i++) {
+    const a = a0 + (i - (n - 1) / 2) * MDJ.spread;
+    tele({ kind: 'line', x: e.x, y: e.y, a, len, w: MDJ.lineW, life: MDJ.tele, rgb: '255,120,50' });
+    S.mdwJi.push({ boss: e, x: e.x, y: e.y, a, left: len, wait: MDJ.tele, flying: true, dmg, hit: false, until: 0, spin: rand(0, TAU), born: S.t });
+  }
+  e.state = 'recover'; e.stateT = MDJ.tele + 0.2;
+  say(e, '“接戟！”'); sfx('pick');
+  if (!S.mdwTold) { S.mdwTold = true; banner('魔典韦 · 掷戟', '一把短戟扇形掷来，往侧面跑出扇面；戟插在地上时他要走过去拔——抢先踩上去就偷走，偷得越多他越好打'); }
+}
+// 戟回到他手里（走过去拔回来 picked，或者插够了自己飞回去）
+function jiBack(j, picked) {
+  j.gone = true;
+  if (picked) { smoke(j.x, j.y - 10, 3, '120,80,50', 10, 12, 0.5); sfx('pick'); }
+  else fxTex('thrust', (j.x + j.boss.x) / 2, (j.y + j.boss.y) / 2 - 20, { w: Math.hypot(j.x - j.boss.x, j.y - j.boss.y), h: 22, rot: angleTo(j.x, j.y, j.boss.x, j.boss.y), rgb: '255,120,50', life: 0.25, sx: 1.2, core: 0.6 });
+  jiSettle(j.boss);
+}
+function jiSteal(j) {
+  j.gone = true;
+  const e = j.boss;
+  e.jiStolen = (e.jiStolen || 0) + 1;
+  addNumber(j.x, j.y - 60, e.jiStolen > 1 ? `盗戟 ×${e.jiStolen}` : '盗戟！', '#ffd890', 22);
+  for (let i = 0; i < 10; i++) particle(j.x, j.y - 30, i % 2 ? '#e07030' : '#3a2a20', 240);
+  sfx('pick');
+  jiSettle(e);
+}
+// 这一把戟都有了着落：偷走了几柄，他就徒手几秒
+function jiSettle(e) {
+  e.jiLeft = Math.max(0, (e.jiLeft || 1) - 1);
+  if (e.jiLeft > 0 || e.dead || e.stand) return;
+  if (e.jiStolen > 0) bareStart(e, e.jiStolen);
+}
+function bareStart(e, n) {
+  e.bare = { until: S.t + MDJ.bare, n, grabT: 1.2 };
+  e.atkK = MDJ.atkK;
+  const vl = D.voice[e.gid]; if (vl && vl.ult.bare) speak(e.gid, 'ult_bare', `“${vl.ult.bare}”`);
+  banner('魔典韦 · 失戟', `${n >= MDJ.count ? '一把戟全被你偷光了' : `${n} 柄戟被你偷走了`}——他徒手扑抓、出手更快，但受到的伤害 +${Math.round(MDJ.vuln * n * 100)}%`);
+  sfx('boss');
+}
+function bareEnd(e) {
+  e.bare = null; e.atkK = 1;
+  fxTex('pillar', 0, 0, { follow: e, oy: -e.r * 3, w: e.r * 3, h: e.r * 8, rgb: '255,110,40', life: 0.9, sx: 0.45, core: 0.7 });
+  addNumber(e.x, e.y - e.r * 3.2, '魔气重铸铁戟', '#ffb080', 20);
+  sfx('boss');
+}
+// 一次扑抓：在你往前 lead 秒的地方亮巨掌，tele 秒后扑过去；落地时你在巨掌里就被举起来，hold 秒后摔在地上。
+// 扑、举的时候 e.airGrab：身子撞到你不算伤害（不然撞出来的无敌让巨掌抓不住）
+function mdwLunge(e, o) {
+  const p = S.player, lead = p.moving ? o.lead * p.speed : 0, tx = p.x + (p.moving ? Math.cos(p.facing) * lead : 0), ty = p.y + (p.moving ? Math.sin(p.facing) * lead : 0);
+  S.mdwLunge = { boss: e, o, phase: 'tele', t: o.tele, x: tx, y: ty, born: S.t };
+  tele({ kind: 'circle', x: tx, y: ty, r: o.palmR, life: o.tele, rgb: '255,90,40' });
+  sfx('pick');
+}
+function updateLunge(dt) {
+  const L = S.mdwLunge, p = S.player;
+  if (!L) return;
+  const e = L.boss;
+  if (e.dead || e.stand) { S.mdwLunge = null; S.mdwHold = null; e.leapH = 0; e.airGrab = false; return; }
+  L.t -= dt;
+  if (L.phase === 'tele') { if (L.t <= 0) { L.phase = 'leap'; e.airGrab = true; L.sx = e.x; L.sy = e.y; L.d = Math.max(1, Math.hypot(L.x - e.x, L.y - e.y)); L.k = 0; sfx('swing'); } }
+  else if (L.phase === 'leap') {
+    L.k = Math.min(1, L.k + L.o.leapSp * dt / L.d);
+    e.x = L.sx + (L.x - L.sx) * L.k; e.y = L.sy + (L.y - L.sy) * L.k; e.leapH = Math.sin(L.k * Math.PI) * 60;
+    if (L.k >= 1) {
+      e.leapH = 0; groundImpact(L.x, L.y, L.o.palmR); S.shake = Math.max(S.shake, 7);
+      if (dist2(p.x, p.y, L.x, L.y) < (L.o.palmR + p.r) ** 2 && canBind()) { // 抓住了：举起来
+        S.mdwHold = { boss: e, until: S.t + L.o.hold };
+        S.rootT = Math.max(S.rootT, S.t + L.o.hold + 0.05);
+        addNumber(p.x, p.y - 60, '被抓住了！', '#ff9a70', 20);
+        L.phase = 'hold'; L.t = L.o.hold; sfx('pick');
+      } else { sfx('slam'); L.phase = 'end'; L.t = 0.35; }
+    }
+  } else if (L.phase === 'hold') {
+    if (L.t <= 0) { // 摔！先定身再扣血（扣血后有无敌，定不住）
+      S.mdwHold = null;
+      S.rootT = Math.max(S.rootT, S.t + L.o.stun);
+      hurtPlayer(L.o.dmg, null, e);
+      groundImpact(p.x, p.y + 10, 110); impact(p.x, p.y, 90, '255,110,50', 1);
+      addNumber(p.x, p.y - 50, '摔！', '#ff8a60', 24);
+      S.shake = Math.max(S.shake, 12); punch(0.5); sfx('slam');
+      L.phase = 'end'; L.t = 0.4;
+    }
+  } else if (L.t <= 0) { S.mdwLunge = null; e.airGrab = false; if (!e.ult) { e.state = 'recover'; e.stateT = 0.35; } }
+  if (S.mdwHold) { p.x = e.x + 22; p.y = e.y + 6; } // 被举着：钉在他手上
+}
+// —— 魔典韦 · 死而不倒 ——
+// 第一次打空血不死，拄着双戟狂暴 time 秒；只有在他身边打的才算（standHit），打够了才真倒下；到时没打够，魔血回涌
+function mdwDown(e) {
+  if (e.revived) return false;
+  if (e.stand) { e.hp = 1; return true; }
+  const time = campTime(e, MDS.time);
+  e.hp = 1; e.shield = 0; e.ult = null; e.leapH = 0; e.bare = null;
+  for (const j of S.mdwJi) if (j.boss === e) j.gone = true;
+  e.jiLeft = 0; e.jiStolen = 0;
+  S.mdwFlail = null; S.mdwBanner = null; S.mdwHold = null; if (S.mdwLunge && S.mdwLunge.boss === e) S.mdwLunge = null;
+  e.stand = { until: S.t + time, need: e.maxHp * MDS.need, got: 0, time };
+  e.atkK = MDS.atkK; e.standSpeed = e.speed; e.speed *= MDS.speed; e.ultT = Infinity; e.state = 'recover'; e.stateT = 0.6;
+  smoke(e.x, e.y - 20, 8, '60,20,10', 16, 22, 1);
+  addNumber(e.x, e.y - 90, '死而不倒', '#ffb080', 28);
+  const vl = D.voice[e.gid]; if (vl && vl.ult.stand) speak(e.gid, 'ult_stand', `“${vl.ult.stand}”`);
+  banner('魔典韦 · 死而不倒', `他拄着双戟站着不倒——${Math.round(time)} 秒内走到他身边打，打够了他才倒下；不敢近身，他就带着血再站起来`);
+  screenFlash('255,110,40', 0.25); sfx('boss');
+  return true;
+}
+function standTick(e) {
+  if (S.t >= e.stand.until) { standEnd(e); return; }
+  if (Math.random() < 0.4) fxp({ type: 'ember', x: e.x + rand(-e.r, e.r), y: e.y - rand(0, e.r * 2.4), vx: 0, vy: rand(-90, -40), drag: 1, life: 0.6, rgb: '255,110,40', size: rand(6, 10) });
+}
+function standEnd(e) {
+  const f = MDS.revive * campHealMul(e); // 封神「禁疗」打折
+  e.stand = null; e.revived = true; e.atkK = 1; e.speed = e.standSpeed || e.speed;
+  e.hp = Math.max(1, e.maxHp * f); e.ultT = 2; e.phase = 0; e.dr = 0; bossPhase(e);
+  fxTex('pillar', 0, 0, { follow: e, oy: -e.r * 3, w: e.r * 4, h: e.r * 11, rgb: e.def.ultRgb, life: 1.2, sx: 0.5, core: 0.8 });
+  screenFlash('255,110,40', 0.3); S.shake = Math.max(S.shake, 12);
+  banner('魔典韦 · 魔血回涌', `带 ${Math.round(f * 100)}% 生命又站了起来`);
+  sfx('boss');
+}
+function standHit(e, dmg) { // hitEnemy 里调
+  const p = S.player;
+  if (dist2(e.x, e.y, p.x, p.y) > MDS.near ** 2) { if (S.t - (e.sealMsgT || -9) > 0.9) { e.sealMsgT = S.t; addNumber(e.x, e.y - e.r * 3.2, '敌不敢近 · 走到他身边打', '#ffb080', 15); } return; }
+  e.stand.got += dmg; dmgLog(curSrc || 'x:other', dmg);
+  dmgNumber(e.x + rand(-6, 6), e.y - e.r, String(dmg), '#ffcf9a', 14);
+  if (e.stand.got >= e.stand.need) { e.stand = null; e.revived = true; e.speed = e.standSpeed || e.speed; e.hp = 0; addNumber(e.x, e.y - 100, '恶来……倒下了', '#ffd0a0', 26); killEnemy(e); }
+}
+// —— 宛城魔营：放出、倒下 ——
+function mdwDirector() {
+  const G = D.buildings.wanchengying;
+  if (S.player.level < G.unlockLv) return;
+  if (S.mdwAgainAt && S.t >= S.mdwAgainAt) { S.mdwAgainAt = 0; S.specialDone.wanchengying = false; }
+  if (S.specialDone.wanchengying || mdwOf() || S.enemies.some(e => e.bid === 'wanchengying' && !e.dead)) return;
+  const dir = placeSpecial('wanchengying', -640, 640); // 西南（宛城在许都西南）
+  const e = S.enemies.find(x => x.bid === 'wanchengying' && !x.dead);
+  if (e && S.mdwRound) e.hp = e.maxHp *= 1 + G.roundHp * S.mdwRound; // 一轮比一轮厚
+  banner('宛城魔营', S.mdwRound ? `营火再起 · 第 ${S.mdwRound + 1} 回` : `${dir}方，宛城营中火起，一个黑影堵在营门口`);
+}
+function spawnMdw(x, y) {
+  const G = D.buildings.wanchengying, round = S.mdwRound || 0;
+  spawnBoss('modianwei', false, x, y);
+  const e = S.bossList[S.bossList.length - 1];
+  e.hp = e.maxHp *= 1 + G.roundHp * round; e.dmg *= 1 + G.roundDmg * round;
+  addShield(e, D.champion.shield.boss); // 血量变了，护盾按新的血量重算
+}
+function mdwClear() { S.mdwJi = []; S.mdwFlail = null; S.mdwBanner = null; S.mdwLunge = null; S.mdwHold = null; S.mdwBodies = []; }
+// 魔典韦倒下：宛城魔戟小概率掉，魔血 win 份；过一会儿宛城魔营再起
+function mdwDefeated(e) {
+  const G = D.buildings.wanchengying;
+  S.mdwRound = (S.mdwRound || 0) + 1; S.mdwAgainAt = S.t + G.again;
+  mdwClear();
+  banner('魔典韦 伏诛', `宛城魔营 ${Math.round(G.again / 60)} 分钟后再起`);
+  fxTex('pillar', e.x, e.y - 160, { w: 140, h: 460, rgb: '255,130,70', life: 1.4, sx: 0.5, fadeIn: 0.05, core: 0.8 });
+  screenFlash('255,140,90', 0.3);
+  campShenbing(e, 'modianwei');
+  campGain('mo', CU.win);
+}
+// 死而不倒（宝物）：挨了致命一下不倒，锁 1 血几秒、伤害翻倍（lastStand 里轮到）
+function standDead(check) {
+  const p = S.player, T = S.passives.sidaobudao && D.passives.sidaobudao.stand;
+  if (!T || p.hp > 0 || S.t < (S.sdbdCd || 0)) return false;
+  if (check) return true;
+  S.sdbdCd = S.t + T.cd; S.guardUntil = S.t + T.dur; S.sdbdT = S.t + T.dur; p.hp = 1;
+  fxTex('pillar', 0, 0, { follow: p, oy: -90, w: 100, h: 300, rgb: '255,120,50', life: 1.0, sx: 0.5, core: 0.7 });
+  addNumber(p.x, p.y - 50, `死而不倒 · ${T.dur} 秒`, '#ffb080', 22);
+  screenFlash('255,120,50', 0.3); sfx('boss');
+  return true;
+}
+
+// —— 魔典韦的三个大招 ——
+function mdwUlt(e, U, u, dt, DMG, rgb) {
+  const p = S.player;
+  if (u.type === 'mdwFlail') { // 挟贼为兵：抓起两个魔兵当飞锤抡，一边朝你走；最后两个都扔出来
+    const F = S.mdwFlail;
+    if (U.phase === 0) {
+      S.mdwFlail = { boss: e, u, th: angleTo(e.x, e.y, p.x, p.y) + Math.PI / 2, dir: Math.random() < 0.5 ? 1 : -1, on: false, types: ['foot', 'shield'], hitT: 0 };
+      tele({ kind: 'band', x: e.x, y: e.y, r0: u.armR - u.weightR, r1: u.armR + u.weightR, life: u.tele, rgb });
+      U.phase = 1; U.t = u.tele;
+    } else if (!F) ultDone(e);
+    else if (U.phase === 1) { if (U.t <= 0) { U.phase = 2; U.t = u.dur; F.on = true; sfx('swing'); } }
+    else if (U.phase === 2) {
+      F.th += F.dir * u.spin * (e.enraged ? 1.15 : 1) * dt;
+      const d = Math.hypot(p.x - e.x, p.y - e.y);
+      if (d > u.armR * 0.5) { e.x += (p.x - e.x) / d * u.walk * dt; e.y += (p.y - e.y) / d * u.walk * dt; }
+      for (let i = 0; i < 2; i++) {
+        const a = F.th + i * Math.PI, wx = e.x + Math.cos(a) * u.armR, wy = e.y + Math.sin(a) * u.armR;
+        if (S.t >= F.hitT && dist2(p.x, p.y, wx, wy) < (u.weightR + p.r) ** 2) {
+          F.hitT = S.t + u.hitCd; hurtPlayer(DMG(u.dmg), null, e);
+          const ka = angleTo(e.x, e.y, p.x, p.y); p.kvx += Math.cos(ka) * 420; p.kvy += Math.sin(ka) * 420; // 被抡开
+          impact(p.x, p.y, 70, rgb, 0.8);
+        }
+      }
+      if ((U.whooshT = (U.whooshT || 0) - dt) <= 0) { U.whooshT = Math.PI / u.spin; sfx('swing'); }
+      if (U.t <= 0) { // 两个兵定住、亮线，朝你扔
+        U.phase = 3; U.t = u.throwTele; F.on = false;
+        F.throwAt = [0, 1].map(i => { const a = F.th + i * Math.PI; return { x: e.x + Math.cos(a) * u.armR, y: e.y + Math.sin(a) * u.armR }; });
+        F.throwA = F.throwAt.map(o => angleTo(o.x, o.y, p.x, p.y));
+        F.throwAt.forEach((o, i) => tele({ kind: 'line', x: o.x, y: o.y, a: F.throwA[i], len: u.throwL, w: u.throwW, life: u.throwTele, rgb }));
+      }
+    } else if (U.t <= 0) {
+      F.throwAt.forEach((o, i) => S.mdwBodies.push({ boss: e, type: F.types[i], x: o.x, y: o.y, a: F.throwA[i], left: u.throwL, speed: u.throwSp, w: u.throwW, dmg: DMG(u.throwDmg), spin: 0, hit: false }));
+      S.mdwFlail = null; sfx('swing'); S.shake = Math.max(S.shake, 6);
+      ultDone(e, 0.8);
+    }
+  } else if (u.type === 'mdwGrab') { // 恶来扑擒：一连扑三次（预判你走的方向），扑中就举起来摔
+    if (S.mdwLunge && S.mdwLunge.boss === e) { U.t = u.gap; return; }
+    if (U.t > 0) return;
+    if (U.n >= u.count + (e.enraged ? 1 : 0)) { ultDone(e, 0.8); return; }
+    U.n++;
+    mdwLunge(e, { palmR: u.palmR, tele: u.tele, lead: u.lead, leapSp: u.leapSp, hold: u.hold, stun: u.stun, dmg: DMG(u.dmg) });
+  } else if (u.type === 'mdwBanner') { // 一手擎旗：站定，单手举起牙门大旗贴地抡圈（一圈正一圈反）；贴身或跑出圈外都躲得开；最后一旗砸下
+    const B = S.mdwBanner, turns = u.turns + (e.enraged ? 1 : 0);
+    if (U.phase === 0) {
+      const dir = Math.random() < 0.5 ? 1 : -1, toP = angleTo(e.x, e.y, p.x, p.y);
+      S.mdwBanner = { boss: e, u, a: toP + dir * 0.5, dir, st: 'tele', born: S.t, k: 0, hitK: -1 }; // 从你身边刚刚过去的地方起手：要转一整圈才回到你这里
+      if (!S.mdwBannerTold) { S.mdwBannerTold = true; banner('魔典韦 · 一手擎旗', '旗杆贴地抡圈——跑出圈外，或者贴到他身边（旗杆够不着脚下）'); }
+      U.phase = 1; U.t = u.tele;
+    } else if (!B) ultDone(e);
+    else if (U.phase === 1) { // 停一下、看清这一圈往哪边转
+      if (U.t <= 0) { U.phase = 2; U.t = u.turnT; B.st = 'sweep'; sfx('swing'); }
+    } else if (U.phase === 2) {
+      const w = B.dir * TAU / u.turnT, step = w * dt;
+      B.a += step;
+      const d = Math.hypot(p.x - e.x, p.y - e.y);
+      if (B.hitK !== B.k && d > u.hugR && d < u.poleL + p.r) {
+        const half = Math.atan2(u.poleW / 2 + p.r, d) + Math.abs(step);
+        if (Math.abs(angDiff(B.a, angleTo(e.x, e.y, p.x, p.y))) < half) {
+          B.hitK = B.k; hurtPlayer(DMG(u.dmg), null, e);
+          const ka = B.a + B.dir * Math.PI / 2; p.kvx += Math.cos(ka) * 520; p.kvy += Math.sin(ka) * 520; // 被旗杆扫飞
+          impact(p.x, p.y, 80, rgb, 0.9); S.shake = Math.max(S.shake, 8);
+        }
+      }
+      if ((U.whooshT = (U.whooshT || 0) - dt) <= 0) { U.whooshT = u.turnT / 3; sfx('swing'); }
+      if (U.t <= 0) {
+        B.k++;
+        if (B.k < turns) { B.dir = -B.dir; B.st = 'tele'; B.born = S.t; U.phase = 1; U.t = u.pause; }
+        else { // 一旗砸下：朝你砸一道
+          U.phase = 3; U.t = u.slamTele; B.st = 'raise'; B.slamA = angleTo(e.x, e.y, p.x, p.y);
+          tele({ kind: 'line', x: e.x, y: e.y, a: B.slamA, len: u.slamL, w: u.slamW, life: u.slamTele, rgb });
+        }
+      }
+    } else if (U.phase === 3) {
+      B.a += angDiff(B.slamA, B.a) * Math.min(1, dt * 8); // 举旗对准
+      if (U.t <= 0) {
+        B.a = B.slamA; B.st = 'down'; B.downT = S.t + 0.6;
+        if (segDist(p.x, p.y, e.x, e.y, B.slamA, u.slamL) < u.slamW / 2 + p.r) hurtPlayer(DMG(u.slamDmg), null, e);
+        for (let k = 1; k <= 5; k++) groundImpact(e.x + Math.cos(B.slamA) * u.slamL * k / 5.5, e.y + Math.sin(B.slamA) * u.slamL * k / 5.5, 60);
+        fxTex('thrust', e.x + Math.cos(B.slamA) * u.slamL / 2, e.y - 10 + Math.sin(B.slamA) * u.slamL / 2, { w: u.slamL * 1.05, h: u.slamW * 1.3, rot: B.slamA, rgb, life: 0.35, sx: 1.1, core: 0.7, hostile: true });
+        S.shake = Math.max(S.shake, 14); punch(0.5); sfx('slam');
+        ultDone(e, 1.0);
+      }
+    }
+  }
+}
+
+// —— 鲁肃的三个大招 ——
+function lsUlt(e, U, u, dt, DMG, rgb) {
+  const p = S.player;
+  if (u.type === 'lsMap') { // 榻上策：以你为中心铺开天下图，三家里联一家（金边），另外两家和中原挨打；几轮，每轮换一家
+    if (U.phase === 0) {
+      if (U.n >= u.rounds + (e.enraged ? 1 : 0)) { S.lsMap = null; ultDone(e, 0.8); return; }
+      U.n++; lsMapRound(e, U, u);
+      const F = LS_FAC[S.lsMap.ally];
+      addNumber(p.x, p.y - 80, `联${F.name} · 站进${F.name}地`, '#ffe8a0', 22);
+      if (!S.lsMapTold) { S.lsMapTold = true; banner('鲁肃 · 榻上策', '天下三分：走进金边那一家（结盟）的地盘；另外两家和正中的中原都要挨打'); }
+    } else if (U.phase === 1) { if (U.t <= 0) { lsMapStrike(e, DMG(u.dmg)); U.phase = 2; U.t = u.gap; } }
+    else if (U.t <= 0) U.phase = 0;
+  } else if (u.type === 'lsLend') { // 借荆州：在你脚下借你一块荆州（伤害提高、回血），到期要还——圈边变红时出来，不然落满箭
+    if (U.phase === 0) {
+      S.lsLend = { boss: e, u, x: p.x, y: p.y, R: u.zoneR, st: 'lend', lendEnd: S.t + u.lend, dmg: DMG(u.dmg) };
+      fxTex('ring', p.x, p.y, { w: u.zoneR * 2, h: u.zoneR * 2, rgb, flat: 0.55, under: true, life: 0.5, grow: 1.1 });
+      banner('鲁肃 · 借荆州', `荆州借你 ${u.lend} 秒：站在里面伤害 +${Math.round(u.buff * 100)}%、回血；到期要还——圈边变红就赶快出来`);
+      U.phase = 1; U.t = 0.6;
+    } else if (U.t <= 0) ultDone(e, 0.5);
+  } else if (u.type === 'lsGrain') { // 指囷相赠：你两边砸下两座粮囷，喷一圈圈米粒（留着缺口）；打碎粮囷，米变成回血的粮袋
+    if (U.phase === 0) {
+      const a = angleTo(e.x, e.y, p.x, p.y) + Math.PI / 2;
+      U.spots = [1, -1].map(s => ({ x: p.x + Math.cos(a) * u.side * s, y: p.y + Math.sin(a) * u.side * s }));
+      for (const o of U.spots) tele({ kind: 'circle', x: o.x, y: o.y, r: u.dropR, life: u.dropTele, rgb });
+      U.phase = 1; U.t = u.dropTele;
+    } else if (U.phase === 1) {
+      if (U.t <= 0) {
+        for (const o of U.spots) {
+          if (dist2(p.x, p.y, o.x, o.y) < (u.dropR + p.r) ** 2) hurtPlayer(DMG(u.dmg), null, e);
+          const t = spawnBuilding('liangqun', o.x, o.y);
+          if (!t) continue;
+          t.hp = t.maxHp = Math.max(t.maxHp, e.maxHp * u.qunHp);
+          t.qun = { boss: e, u, until: S.t + u.dur, waveT: 0.5, gap: Math.floor(Math.random() * u.beads), rot: rand(0, TAU), dmg: DMG(u.bead) };
+          groundImpact(o.x, o.y, u.dropR); smoke(o.x, o.y - 10, 6, '160,140,100', 16, 20, 0.8);
+        }
+        banner('鲁肃 · 指囷相赠', '两座粮囷朝四周喷米粒（每圈留着缺口）——打碎粮囷，米变成回血的粮袋');
+        S.shake = Math.max(S.shake, 8); sfx('slam');
+        U.phase = 2; U.t = 0.5;
+      }
+    } else if (U.t <= 0) ultDone(e, 0.6);
+  }
+}
+
+// —— 魔典韦的场上：戟、飞锤、扔出去的兵、牙门大旗；掉的东西：巨手、魔戟锁链、挟贼为兵 ——
+function updateMDW(dt) {
+  const p = S.player;
+  for (const j of S.mdwJi) {
+    const e = j.boss;
+    if (e.dead) { j.gone = true; continue; }
+    if (j.flying) {
+      if (j.wait > 0) { j.wait -= dt; continue; } // 还没出手（先亮线）
+      const step = Math.min(j.left, MDJ.speed * dt), x0 = j.x, y0 = j.y;
+      j.x += Math.cos(j.a) * step; j.y += Math.sin(j.a) * step; j.left -= step; j.spin += dt * 18;
+      if (!j.hit && segDist(p.x, p.y, x0, y0, j.a, step + 1) < MDJ.lineW / 2 + p.r) { j.hit = true; hurtPlayer(j.dmg, null, e); }
+      if (j.left <= 0) { j.flying = false; j.until = S.t + MDJ.stick; groundImpact(j.x, j.y, 60); S.shake = Math.max(S.shake, 4); sfx('slam'); }
+      continue;
+    }
+    if (dist2(p.x, p.y, j.x, j.y) < (MDJ.stealR + p.r) ** 2) jiSteal(j);
+    else if (S.t >= j.until) jiBack(j, false);
+  }
+  S.mdwJi = S.mdwJi.filter(j => !j.gone);
+  updateLunge(dt);
+  const F = S.mdwFlail;
+  if (F && (F.boss.dead || !F.boss.ult || F.boss.ult.u.type !== 'mdwFlail')) S.mdwFlail = null;
+  const B = S.mdwBanner;
+  if (B && (B.boss.dead || (B.st === 'down' ? S.t > B.downT : !B.boss.ult || B.boss.ult.u.type !== 'mdwBanner'))) S.mdwBanner = null;
+  for (const b of S.mdwBodies) { // 扔出来的魔兵
+    const step = Math.min(b.left, b.speed * dt), x0 = b.x, y0 = b.y;
+    b.x += Math.cos(b.a) * step; b.y += Math.sin(b.a) * step; b.left -= step; b.spin += dt * 14;
+    if (!b.hit && segDist(p.x, p.y, x0, y0, b.a, step + 1) < b.w / 2 + p.r) { b.hit = true; hurtPlayer(b.dmg, null, b.boss); impact(p.x, p.y, 70, '255,110,40', 0.8); }
+    if (b.left <= 0) { b.dead = true; groundImpact(b.x, b.y, 60); smoke(b.x, b.y - 10, 3, '90,60,40', 10, 14, 0.5); }
+  }
+  S.mdwBodies = S.mdwBodies.filter(b => !b.dead);
+  // 恶来扑擒（技能）：巨手从地里伸出，抓住、摔下
+  for (const h of S.mdwPalms) {
+    srcEach(h);
+    h.t += dt;
+    const e = h.e, L = h.L;
+    if (!e.dead) { h.x = e.x; h.y = e.y; }
+    if (!h.done && h.t >= h.T) {
+      h.done = true;
+      if (!e.dead && !untargetable(e)) {
+        hitEnemy(e, L.dmg, { kb: 0 });
+        if (!e.dead) { if (e.boss) e.rootT = Math.max(e.rootT || 0, S.t + L.root); else e.stunT = Math.max(e.stunT || 0, S.t + L.stun); }
+      }
+      const R = L.splash * p.areaMul;
+      near(h.x, h.y, R + 48, o => { if (o === e || o.dead || o.building || dist2(h.x, h.y, o.x, o.y) > (R + o.r) ** 2) return; hitEnemy(o, L.dmg * L.splashK, { kb: 260, kbAngle: angleTo(h.x, h.y, o.x, o.y), quiet: true }); });
+      groundImpact(h.x, h.y, 90, '90,40,30'); S.shake = Math.max(S.shake, 4); sfx('slam');
+    }
+    if (h.t > h.T + 0.35) h.dead = true;
+  }
+  S.mdwPalms = S.mdwPalms.filter(h => !h.dead);
+  // 宛城魔戟（神兵）：两柄戟插地、中间魔火锁链，到时炸开
+  for (const c of S.mdwChains) {
+    srcEach(c);
+    c.t += dt;
+    const def = c.def, ends = [[c.ax, c.ay], [c.bx, c.by]];
+    if (!c.landed) {
+      if (c.t >= c.fly) { c.landed = true; for (const [x, y] of ends) { hitCircle(x, y, 70, c.dmg, 160); groundImpact(x, y, 70, '120,60,30'); } S.shake = Math.max(S.shake, 3); sfx('slam'); }
+      continue;
+    }
+    if ((c.tickT -= dt) <= 0) { c.tickT = def.tick; hitLine(c.ax, c.ay, Math.atan2(c.by - c.ay, c.bx - c.ax), Math.hypot(c.bx - c.ax, c.by - c.ay), def.chainW, c.dmg * def.tickK, 40); }
+    if (S.t >= c.until) {
+      c.dead = true;
+      for (const [x, y] of ends) { hitCircle(x, y, def.boomR * p.areaMul, c.dmg * def.boomK, 200); if (fxRoom(x, y, def.boomR)) fxTex('burst', x, y - 10, { w: def.boomR * 2.2, h: def.boomR * 2.2, rgb: '255,120,50', life: 0.35, grow: 1.3, rot: rand(0, TAU), core: 0.4 }); }
+      sfx('slam');
+    }
+  }
+  S.mdwChains = S.mdwChains.filter(c => !c.dead);
+  // 挟贼为兵（神魔技）：两个兵绕着你抡，最后砸向最近的名将
+  for (const X of S.mdwXzs) {
+    srcEach(X);
+    X.t += dt;
+    const L = X.L;
+    if (!X.thrown) {
+      X.th += X.dir * L.spin * dt;
+      for (let i = 0; i < 2; i++) {
+        const a = X.th + i * Math.PI, wx = p.x + Math.cos(a) * X.ar, wy = p.y + Math.sin(a) * X.ar;
+        near(wx, wy, L.hammerR + 48, o => {
+          if (o.dead || o.building || untargetable(o) || dist2(wx, wy, o.x, o.y) > (L.hammerR + o.r) ** 2) return;
+          if (S.t - (X.hits.get(o) || -9) < L.hitCd) return;
+          X.hits.set(o, S.t); hitEnemy(o, L.dmg, { kb: 320, kbAngle: angleTo(p.x, p.y, o.x, o.y), quiet: true });
+        });
+      }
+      if (X.t >= L.dur) { // 砸出去：最近的名将，没有就敌人最密处
+        X.thrown = true; X.tt = 0;
+        let tgt = null, bd = 760 * 760;
+        for (const b of S.bossList) if (!b.dead && !untargetable(b)) { const d = dist2(p.x, p.y, b.x, b.y); if (d < bd) { bd = d; tgt = b; } }
+        const T = tgt || densest(520) || { x: p.x + Math.cos(X.th) * 300, y: p.y + Math.sin(X.th) * 300 };
+        X.tx = T.x; X.ty = T.y;
+        X.from = [0, 1].map(i => { const a = X.th + i * Math.PI; return { x: p.x + Math.cos(a) * X.ar, y: p.y + Math.sin(a) * X.ar }; });
+        sfx('swing');
+      }
+    } else {
+      X.tt += dt;
+      if (X.tt >= 0.35) {
+        X.dead = true;
+        const R = L.boomR * p.areaMul;
+        near(X.tx, X.ty, R + 48, o => {
+          if (o.dead || o.building || dist2(X.tx, X.ty, o.x, o.y) > (R + o.r) ** 2) return;
+          hitEnemy(o, L.throwDmg, { kb: 260, kbAngle: angleTo(X.tx, X.ty, o.x, o.y) });
+          if (!o.dead && (o.boss || o.ai) && !untargetable(o)) smjRoot(o, L.root, X.rgb);
+        });
+        groundImpact(X.tx, X.ty, R); impact(X.tx, X.ty, R, X.rgb, 1); S.shake = Math.max(S.shake, 8); sfx('slam');
+      }
+    }
+  }
+  S.mdwXzs = S.mdwXzs.filter(X => !X.dead);
+  srcEach(null);
+}
+
+// —— 画魔典韦 ——
+// 一柄戟：长杆 + 枪尖 + 一侧月牙刃（x、y 是戟尖插进地里的地方，a 是杆子指的方向）
+function drawJi(x, y, a, len, glow, rgb = '255,120,50') {
+  const ux = Math.cos(a), uy = Math.sin(a), bx = x - ux * len, by = y - uy * len;
+  ctx.save(); ctx.lineCap = 'round';
+  if (glow > 0) { ctx.globalCompositeOperation = 'lighter'; FX.glow(ctx, x, y, 46, rgb, 0.5 * glow); ctx.globalCompositeOperation = 'source-over'; }
+  ctx.strokeStyle = '#2a1810'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(x, y); ctx.stroke();
+  ctx.strokeStyle = '#6a4a30'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(x, y); ctx.stroke();
+  const nx = -uy, ny = ux, hx = x - ux * 18, hy = y - uy * 18;
+  ctx.fillStyle = '#c8ccd0'; ctx.beginPath(); ctx.moveTo(x + ux * 6, y + uy * 6); ctx.lineTo(hx + nx * 6, hy + ny * 6); ctx.lineTo(hx - nx * 6, hy - ny * 6); ctx.closePath(); ctx.fill(); // 枪尖
+  ctx.beginPath(); ctx.moveTo(hx + nx * 4, hy + ny * 4); ctx.quadraticCurveTo(hx + nx * 26 - ux * 6, hy + ny * 26 - uy * 6, hx + nx * 6 - ux * 26, hy + ny * 6 - uy * 26); ctx.lineTo(hx + nx * 4 - ux * 12, hy + ny * 4 - uy * 12); ctx.closePath(); ctx.fill(); // 月牙刃
+  ctx.strokeStyle = `rgba(${rgb},0.9)`; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.restore();
+}
+// 被抡、被扔的魔兵：普通兵的小人转着画
+function drawTumbler(type, x, y, rot, k = 1) {
+  const def = D.enemies[type] || D.enemies.foot, s = unitSprite(D.enemies[type] ? type : 'foot', def.look, (def.h || 44) * k, false, '');
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  ctx.drawImage(s.c, -s.w / 2, -s.h / 2, s.w, s.h);
+  ctx.restore();
+}
+function drawMDWUnder() {
+  const p = S.player;
+  for (const j of S.mdwJi) { // 插在地上的戟：一闪一闪；你走近时头上写「盗」
+    if (j.flying) continue;
+    const left = j.until - S.t, bl = left < 1.5 ? 0.5 + 0.5 * Math.sin(S.t * 20) : 0.7 + 0.3 * Math.sin(S.t * 6);
+    drawJi(j.x, j.y - 8, -Math.PI / 2 + 0.35 * Math.sign(Math.cos(j.a) || 1), 70, bl);
+    ctx.save(); ctx.strokeStyle = `rgba(255,200,120,${0.35 + 0.3 * bl})`; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
+    ctx.beginPath(); ctx.arc(j.x, j.y, MDJ.stealR, 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.restore();
+    if (dist2(p.x, p.y, j.x, j.y) < 420 * 420) { ctx.fillStyle = `rgba(255,220,150,${0.6 + 0.4 * bl})`; ctx.font = `900 16px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('盗', j.x, j.y - 96); }
+  }
+  const B = S.mdwBanner;
+  if (B && (B.st === 'tele' || B.st === 'sweep')) { // 旗杆够得着的圈、他脚下够不着的一小圈（贴身躲）；停顿时再标出这一圈往哪边转
+    const e = B.boss, u = B.u, k = B.st === 'tele' ? Math.min(1, (S.t - B.born) / 0.3) : 0.6;
+    ctx.save();
+    ctx.fillStyle = `rgba(255,90,40,${0.1 * k})`; ctx.beginPath(); ctx.arc(e.x, e.y, u.poleL, 0, TAU); ctx.moveTo(e.x + u.hugR, e.y); ctx.arc(e.x, e.y, u.hugR, 0, TAU, true); ctx.fill();
+    ctx.strokeStyle = `rgba(255,120,60,${0.75 * k})`; ctx.lineWidth = 3; ctx.setLineDash([16, 10]); ctx.beginPath(); ctx.arc(e.x, e.y, u.poleL, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = `rgba(255,225,150,${0.8 * k})`; ctx.lineWidth = 2.5; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.arc(e.x, e.y, u.hugR, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    if (B.st === 'tele') { // 起手方向的弧形箭头
+      ctx.strokeStyle = `rgba(255,200,120,${0.8 * k})`; ctx.lineWidth = 5;
+      const a0 = B.a, a1 = B.a + B.dir * 0.8, r = u.poleL * 0.82;
+      ctx.beginPath(); ctx.arc(e.x, e.y, r, Math.min(a0, a1), Math.max(a0, a1)); ctx.stroke();
+      const tx = e.x + Math.cos(a1) * r, ty = e.y + Math.sin(a1) * r, ta = a1 + B.dir * Math.PI / 2;
+      ctx.fillStyle = `rgba(255,200,120,${0.8 * k})`; ctx.beginPath(); ctx.moveTo(tx + Math.cos(ta) * 16, ty + Math.sin(ta) * 16); ctx.lineTo(tx + Math.cos(ta + 2.5) * 14, ty + Math.sin(ta + 2.5) * 14); ctx.lineTo(tx + Math.cos(ta - 2.5) * 14, ty + Math.sin(ta - 2.5) * 14); ctx.fill();
+    }
+    ctx.restore();
+  }
+  for (const c of S.mdwChains) { // 宛城魔戟：两柄戟、中间的魔火锁链
+    const k = Math.min(1, c.t / c.fly);
+    const ax = c.sx + (c.ax - c.sx) * k, ay = c.sy + (c.ay - c.sy) * k, bx = c.sx + (c.bx - c.sx) * k, by = c.sy + (c.by - c.sy) * k;
+    if (c.landed) {
+      const n = Math.max(4, Math.round(Math.hypot(c.bx - c.ax, c.by - c.ay) / 26)), fl = 0.6 + 0.4 * Math.sin(S.t * 14);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i <= n; i += 2) FX.glow(ctx, c.ax + (c.bx - c.ax) * i / n, c.ay + (c.by - c.ay) * i / n - 6, 26, '255,110,40', 0.35 * fl);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = '#3a1a10'; ctx.lineWidth = 5; ctx.setLineDash([10, 6]); ctx.beginPath(); ctx.moveTo(c.ax, c.ay - 6); ctx.lineTo(c.bx, c.by - 6); ctx.stroke();
+      ctx.strokeStyle = `rgba(255,170,90,${fl})`; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
+      ctx.restore();
+    }
+    drawJi(ax, ay - 6, -Math.PI / 2 + 0.3, 60, c.landed ? 0.6 : 0.3);
+    drawJi(bx, by - 6, -Math.PI / 2 - 0.3, 60, c.landed ? 0.6 : 0.3);
+  }
+}
+function drawMDWOver() {
+  const p = S.player;
+  for (const j of S.mdwJi) { // 飞着的戟：转着飞
+    if (!j.flying || j.wait > 0) continue;
+    drawJi(j.x + Math.cos(j.spin) * 30, j.y - 24 + Math.sin(j.spin) * 30, j.spin, 60, 0.6);
+  }
+  const F = S.mdwFlail;
+  if (F) { // 挟贼为兵：两根锁链拴着两个魔兵抡
+    const e = F.boss, u = F.u;
+    for (let i = 0; i < 2; i++) {
+      const pos = F.throwAt ? F.throwAt[i] : (() => { const a = F.th + i * Math.PI; return { x: e.x + Math.cos(a) * u.armR, y: e.y + Math.sin(a) * u.armR }; })();
+      ctx.save(); ctx.strokeStyle = F.on ? 'rgba(60,30,20,0.85)' : 'rgba(60,30,20,0.4)'; ctx.lineWidth = 3; ctx.setLineDash([7, 5]);
+      ctx.beginPath(); ctx.moveTo(e.x, e.y - e.r * 1.4); ctx.lineTo(pos.x, pos.y - 20); ctx.stroke(); ctx.setLineDash([]); ctx.restore();
+      if (F.on) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; FX.glow(ctx, pos.x, pos.y - 20, u.weightR * 1.6, '255,90,40', 0.35); ctx.restore(); }
+      drawTumbler(F.types[i], pos.x, pos.y - 20, F.on ? F.th * 3 + i : 0.6);
+    }
+  }
+  for (const b of S.mdwBodies) drawTumbler(b.type, b.x, b.y - 20, b.spin);
+  const B = S.mdwBanner;
+  if (B) { // 牙门大旗：长杆贴地抡，旗面在杆梢，写个「典」
+    const e = B.boss, u = B.u, a = B.a, L = u.poleL, ox = e.x, oy = e.y - e.r * 0.8, tx = ox + Math.cos(a) * L, ty = oy + Math.sin(a) * L;
+    ctx.save(); ctx.lineCap = 'round';
+    if (B.st === 'sweep') { // 抡过去的残影
+      ctx.fillStyle = 'rgba(255,120,60,0.16)'; ctx.beginPath(); ctx.moveTo(ox, oy); ctx.arc(ox, oy, L, a - B.dir * 0.5, a, B.dir < 0); ctx.closePath(); ctx.fill();
+    }
+    ctx.strokeStyle = '#2a1608'; ctx.lineWidth = u.poleW * 0.42; ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(tx, ty); ctx.stroke();
+    ctx.strokeStyle = '#8a5a30'; ctx.lineWidth = u.poleW * 0.18; ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(tx, ty); ctx.stroke();
+    ctx.fillStyle = '#e8c060'; ctx.beginPath(); ctx.arc(tx, ty, 9, 0, TAU); ctx.fill(); // 杆梢的铜顶
+    const back = a - (B.dir || 1) * 0.0, nx = -Math.sin(a) * (B.dir || 1), ny = Math.cos(a) * (B.dir || 1), wave = Math.sin(S.t * 12) * 8; // 旗面拖在抡的方向后面
+    const f0x = tx - Math.cos(back) * 20, f0y = ty - Math.sin(back) * 20, f1x = tx - Math.cos(back) * 170, f1y = ty - Math.sin(back) * 170;
+    ctx.fillStyle = 'rgba(176,30,24,0.95)'; ctx.beginPath();
+    ctx.moveTo(f0x, f0y); ctx.lineTo(f1x, f1y); ctx.quadraticCurveTo(f1x - nx * (60 + wave), f1y - ny * (60 + wave), f1x - nx * 110, f1y - ny * 110);
+    ctx.lineTo(f0x - nx * 110, f0y - ny * 110); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#e8c060'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = '#f4e4b0'; ctx.font = `900 54px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('典', (f0x + f1x) / 2 - nx * 55, (f0y + f1y) / 2 - ny * 55); ctx.textBaseline = 'alphabetic';
+    ctx.restore();
+  }
+  const e = mdwOf();
+  if (e && e.stand) { // 死而不倒：近身圈 + 头上的进度
+    const T = e.stand, k = T.got / T.need, left = Math.max(0, T.until - S.t), bl = 0.6 + 0.4 * Math.sin(S.t * 8), inR = dist2(p.x, p.y, e.x, e.y) < MDS.near ** 2;
+    ctx.save();
+    ctx.strokeStyle = `rgba(255,${inR ? 200 : 120},80,${0.55 + 0.3 * bl})`; ctx.lineWidth = 3; ctx.setLineDash([14, 9]);
+    ctx.beginPath(); ctx.arc(e.x, e.y, MDS.near, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = `rgba(255,120,50,${inR ? 0.08 : 0.04})`; ctx.beginPath(); ctx.arc(e.x, e.y, MDS.near, 0, TAU); ctx.fill();
+    ctx.restore();
+    headBar(e.x, e.y - e.r * 3.6, 110, k, '#ffb060', `死而不倒 · 近身打 · ${left.toFixed(1)}s`);
+  }
+  if (e && e.bare) { ctx.fillStyle = 'rgba(255,200,140,0.9)'; ctx.font = `900 14px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('徒手 · 受伤更多', e.x, e.y - e.r * 3.3); }
+  if (S.mdwHold) drawClaw(p.x, p.y - 20, 1, '#5a1a10'); // 被举着：一只巨手攥着你
+  for (const h of S.mdwPalms) { // 恶来扑擒（技能）：魔气巨手从地里伸出、攥拳
+    const k = Math.min(1, h.t / h.T), a = h.done ? Math.max(0, 1 - (h.t - h.T) / 0.35) : 1;
+    ctx.save(); ctx.globalAlpha = a; drawClaw(h.x, h.y - 10 - 30 * k, 0.6 + 0.4 * k, '#4a1410', k); ctx.restore();
+  }
+  for (const X of S.mdwXzs) { // 挟贼为兵（神魔技）
+    if (!X.thrown) {
+      for (let i = 0; i < 2; i++) { const a = X.th + i * Math.PI, x = p.x + Math.cos(a) * X.ar, y = p.y + Math.sin(a) * X.ar;
+        ctx.save(); ctx.strokeStyle = 'rgba(80,40,24,0.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p.x, p.y - 30); ctx.lineTo(x, y - 20); ctx.stroke(); ctx.restore();
+        drawTumbler(X.types[i], x, y - 20, X.th * 3 + i, 0.9); }
+    } else {
+      const k = Math.min(1, X.tt / 0.35);
+      for (let i = 0; i < 2; i++) { const f = X.from[i]; drawTumbler(X.types[i], f.x + (X.tx - f.x) * k, f.y + (X.ty - f.y) * k - 20 - Math.sin(k * Math.PI) * 80, X.tt * 20 + i, 0.9); }
+    }
+  }
+}
+// 魔气巨手：五根弯指头，k 越大攥得越紧
+function drawClaw(x, y, s, col, k = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineCap = 'round';
+  ctx.globalCompositeOperation = 'lighter'; FX.glow(ctx, 0, 0, 70, '255,80,40', 0.3); ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(0, 26, 34, 18, 0, 0, TAU); ctx.fill(); // 掌根
+  for (let i = 0; i < 5; i++) {
+    const a = -Math.PI / 2 + (i - 2) * 0.42, cl = 0.9 * k, x0 = Math.cos(a) * 26, y0 = 20 + Math.sin(a) * 10;
+    ctx.strokeStyle = col; ctx.lineWidth = i === 0 || i === 4 ? 11 : 13;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(x0 * 1.6, y0 - 46, x0 * (1 - cl), y0 - 60 + cl * 30); ctx.stroke();
+    ctx.strokeStyle = '#ff7a40'; ctx.lineWidth = 2; ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ============ 鲁肃 · 榻上策（2026-12-17） ============
+// 大招：榻上策（S.lsMap 天下图）、借荆州（S.lsLend 借给你的荆州）、指囷相赠（粮囷 liangqun，e.qun）。
+// 掉的：借荆州（技能，S.lsZones）、天下图（神兵，S.lsMaps）、洞贯弓（兵器，在 projectile 里）、指囷（宝物，addXp 里）。在 updateLS 里走，画在 drawLSUnder / Over
+const LS_FAC = [{ name: '魏', rgb: '90,130,230' }, { name: '蜀', rgb: '90,190,120' }, { name: '吴', rgb: '230,90,60' }];
+const lsSector = (M, x, y) => { let a = Math.atan2(y - M.y, x - M.x) - M.rot; a = ((a % TAU) + TAU) % TAU; return Math.min(2, Math.floor(a / (TAU / 3))); };
+// 借荆州：站在荆州里伤害提高（鲁肃借给你的那块，和你自己的技能「借荆州」取高的）
+function lsBuff() {
+  const p = S.player; let k = 0;
+  const Z = S.lsLend;
+  if (Z && Z.st === 'lend' && dist2(p.x, p.y, Z.x, Z.y) < Z.R * Z.R) k = Z.u.buff;
+  for (const z of S.lsZones) if (dist2(p.x, p.y, z.x, z.y) < z.r * z.r) k = Math.max(k, z.L.dmgUp);
+  return k;
+}
+// 榻上策：新的一轮——天下图以你为中心转一个角度，换一家结盟
+function lsMapRound(e, U, u) {
+  const p = S.player, prev = S.lsMap ? S.lsMap.ally : -1;
+  let ally = Math.floor(Math.random() * 3); if (ally === prev) ally = (ally + 1 + Math.floor(Math.random() * 2)) % 3;
+  S.lsMap = { boss: e, x: p.x, y: p.y, R: u.mapR, core: u.coreR, rot: rand(0, TAU), ally, st: 'tele', born: S.t, until: S.t + u.tele };
+  U.phase = 1; U.t = u.tele; sfx('pick');
+}
+// 榻上策落下：另外两块和中原挨打
+function lsMapStrike(e, dmg) {
+  const M = S.lsMap, p = S.player; if (!M) return;
+  M.st = 'strike'; M.strikeT = S.t;
+  const d2 = dist2(p.x, p.y, M.x, M.y), inside = d2 < M.R * M.R, core = d2 < M.core * M.core;
+  if (inside && (core || lsSector(M, p.x, p.y) !== M.ally)) hurtPlayer(dmg, null, e);
+  const lite = lateFx();
+  for (let k = 0; k < 3; k++) {
+    if (k === M.ally) continue;
+    const n = lite ? 5 : 10;
+    for (let i = 0; i < n; i++) {
+      const a = M.rot + (k + rand(0.1, 0.9)) * TAU / 3, r = rand(M.core, M.R * 0.95), x = M.x + Math.cos(a) * r, y = M.y + Math.sin(a) * r;
+      if (k === 0) fxTex('thrust', x, y - 30, { w: 70, h: 14, rot: Math.PI / 2, rgb: LS_FAC[0].rgb, life: 0.3, sx: 1.2, core: 0.8, hostile: true });            // 魏：箭雨
+      else if (k === 1) fxTex('thrust', x, y - 10, { w: 120, h: 30, rot: a + Math.PI, rgb: LS_FAC[1].rgb, life: 0.35, sx: 1.3, core: 0.7, hostile: true });   // 蜀：铁骑往里冲
+      else fxTex('flame', x, y - 20, { w: 60, h: 110, rgb: LS_FAC[2].rgb, life: 0.6, grow: 1.15, hostile: true });                                                // 吴：火
+    }
+  }
+  fxTex('burst', M.x, M.y - 10, { w: M.core * 2.2, h: M.core * 2.2, rgb: '255,200,120', life: 0.35, grow: 1.3, rot: rand(0, TAU), core: 0.4, hostile: true }); // 中原
+  S.shake = Math.max(S.shake, 7); sfx('slam');
+}
+// 指囷相赠：粮囷每帧——到时塌掉；每 waveEvery 秒朝四周喷一圈米粒（空出 gapN 颗的缺口，缺口每圈转一点）
+function qunTick(t, dt) {
+  const Q = t.qun;
+  if (!Q || Q.boss.dead || S.t >= Q.until) { t.dead = true; smoke(t.x, t.y - 20, 5, '150,130,90', 14, 18, 0.8); return; }
+  if ((Q.waveT -= dt) > 0) return;
+  const u = Q.u; Q.waveT = u.waveEvery; Q.gap = (Q.gap + 2) % u.beads;
+  for (let i = 0; i < u.beads; i++) {
+    if ((i - Q.gap + u.beads) % u.beads < u.gapN) continue;
+    const a = Q.rot + i * TAU / u.beads;
+    S.eproj.push({ kind: 'rice', x: t.x, y: t.y - 20, vx: Math.cos(a) * u.beadSp, vy: Math.sin(a) * u.beadSp, r: u.beadR, dmg: Q.dmg, life: 2.6, rgb: '255,240,200', byBoss: true });
+  }
+  Q.rot += 0.12;
+}
+// 粮囷打碎：米撒一地，变成回血的粮袋（不算杀敌、不掉别的）
+function qunBroken(t) {
+  const Q = t.qun, p = S.player;
+  for (let i = 0; i < 16; i++) particle(t.x, t.y - 24, i % 2 ? '#f4ead0' : '#c8a060', 260);
+  if (Q) for (let i = 0; i < Q.u.bags; i++) { const a = rand(0, TAU), r = rand(30, 90); S.pickups.push({ kind: 'heal', x: t.x + Math.cos(a) * r, y: t.y + Math.sin(a) * r, v: Math.round(p.maxHp * Q.u.bagHeal), mag: false, vel: 0, big: true }); }
+  addNumber(t.x, t.y - 80, '指囷相赠 · 粮袋归你', '#ffe0a0', 20);
+  S.shake = Math.max(S.shake, 6); sfx('slam');
+}
+// 指囷（宝物）：每升 every 级，脚边送一袋粮
+function zhiqunDrop() {
+  const p = S.player, G = D.passives.zhiqun.grain, a = rand(0, TAU);
+  S.pickups.push({ kind: 'heal', x: p.x + Math.cos(a) * 60, y: p.y + Math.sin(a) * 60, v: Math.round(p.maxHp * G.heal), mag: false, vel: 0, big: true });
+  addNumber(p.x, p.y - 56, '指囷相赠', '#ffe0a0', 18);
+}
+function updateLS(dt) {
+  const p = S.player;
+  const M = S.lsMap;
+  if (M && (M.boss.dead || !M.boss.ult || M.boss.ult.u.type !== 'lsMap')) S.lsMap = null;
+  const Z = S.lsLend;
+  if (Z) { // 鲁肃借给你的荆州：借着时站在里面回血；到期圈边亮红；再落满箭
+    if (Z.boss.dead) S.lsLend = null;
+    else if (Z.st === 'lend') {
+      if (dist2(p.x, p.y, Z.x, Z.y) < Z.R * Z.R) { const v = healRoom(p.maxHp * Z.u.heal * dt, 'h:other'); p.hp += v; if (Math.random() < 0.1) embers(p.x, p.y - 10, 1, '255,220,140', 20, 50, 5, 0.6); }
+      if (S.t >= Z.lendEnd) { Z.st = 'warn'; Z.warnEnd = S.t + Z.u.warn; addNumber(Z.x, Z.y - Z.R * 0.3, '讨荆州——快出来！', '#ff9a70', 22); sfx('pick'); }
+    } else if (Z.st === 'warn' && S.t >= Z.warnEnd) {
+      if (dist2(p.x, p.y, Z.x, Z.y) < (Z.R + p.r * 0.5) ** 2) hurtPlayer(Z.dmg, null, Z.boss);
+      const n = lateFx() ? 10 : 22;
+      for (let i = 0; i < n; i++) { const a = rand(0, TAU), r = Math.sqrt(Math.random()) * Z.R; fxTex('thrust', Z.x + Math.cos(a) * r, Z.y + Math.sin(a) * r - 30, { w: 70, h: 14, rot: Math.PI / 2, rgb: '255,200,120', life: 0.3, sx: 1.2, core: 0.8, hostile: true }); }
+      S.shake = Math.max(S.shake, 8); sfx('slam');
+      S.lsLend = null;
+    }
+  }
+  for (const z of S.lsZones) { // 借荆州（技能）：站在里面回血；到期圈里落箭
+    srcEach(z);
+    if (dist2(p.x, p.y, z.x, z.y) < z.r * z.r) p.hp += healRoom(p.maxHp * z.L.heal * dt);
+    if (S.t >= z.until) {
+      z.dead = true;
+      hitCircle(z.x, z.y, z.r, z.L.dmg, 60);
+      const n = lateFx() ? 6 : 14;
+      for (let i = 0; i < n; i++) { const a = rand(0, TAU), r = Math.sqrt(Math.random()) * z.r; fxTex('thrust', z.x + Math.cos(a) * r, z.y + Math.sin(a) * r - 30, { w: 60, h: 10, rot: Math.PI / 2, rgb: '255,220,150', life: 0.25, sx: 1.2, core: 0.6, a: 0.7 }); }
+      sfx('swing');
+    }
+  }
+  S.lsZones = S.lsZones.filter(z => !z.dead);
+  for (const m of S.lsMaps) { // 天下图（神兵）：魏、蜀、吴依次出手
+    srcEach(m);
+    m.t += dt;
+    while (m.k < 3 && m.t >= 0.25 + m.k * m.gap) {
+      const k = m.k++, mid = m.rot + (k + 0.5) * TAU / 3;
+      near(m.x, m.y, m.R + 48, o => { if (o.dead || o.building || !inWedge(o.x, o.y, m.x, m.y, mid, m.R, Math.PI / 3, o.r)) return; hitEnemy(o, m.dmg, { kb: k === 1 ? 220 : 60, kbAngle: angleTo(m.x, m.y, o.x, o.y), quiet: true }); });
+      const n = lateFx() ? 3 : 6;
+      for (let i = 0; i < n; i++) {
+        const a = mid + rand(-0.9, 0.9), r = rand(0.25, 0.95) * m.R, x = m.x + Math.cos(a) * r, y = m.y + Math.sin(a) * r;
+        if (k === 0) fxTex('thrust', x, y - 30, { w: 60, h: 10, rot: Math.PI / 2, rgb: LS_FAC[0].rgb, life: 0.25, sx: 1.2, core: 0.6, a: 0.7 });
+        else if (k === 1) fxTex('thrust', x, y - 10, { w: 100, h: 22, rot: a, rgb: LS_FAC[1].rgb, life: 0.3, sx: 1.2, core: 0.6, a: 0.7 });
+        else fxTex('flame', x, y - 16, { w: 46, h: 80, rgb: LS_FAC[2].rgb, life: 0.5, grow: 1.1, a: 0.7 });
+      }
+      sfx(k === 1 ? 'swing' : 'pick');
+    }
+    if (m.t > 0.25 + 3 * m.gap + 0.6) m.dead = true;
+  }
+  S.lsMaps = S.lsMaps.filter(m => !m.dead);
+  srcEach(null);
+}
+// 一张天下图：羊皮色圆盘，三条分界、三家的字，ally 那块亮金边插「盟」，hot 那几块泛红
+function drawTxMap(x, y, R, rot, a, ally, hot, coreR, small) {
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.fillStyle = 'rgba(232,212,160,0.16)'; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill();
+  for (let k = 0; k < 3; k++) {
+    const a0 = rot + k * TAU / 3, a1 = a0 + TAU / 3, mid = a0 + TAU / 6, F = LS_FAC[k];
+    const isHot = hot && hot.includes(k), isAlly = k === ally;
+    ctx.fillStyle = isAlly ? 'rgba(255,225,140,0.22)' : isHot ? `rgba(${F.rgb},${0.18 + 0.12 * Math.sin(S.t * 12)})` : `rgba(${F.rgb},0.08)`;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, R, a0, a1); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(90,60,30,0.6)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a0) * R, y + Math.sin(a0) * R); ctx.stroke();
+    ctx.fillStyle = isAlly ? 'rgba(255,236,170,0.95)' : `rgba(${F.rgb},0.85)`; ctx.font = `900 ${small ? 26 : 44}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(F.name, x + Math.cos(mid) * R * 0.62, y + Math.sin(mid) * R * 0.62);
+    if (isAlly && !small) { ctx.font = `900 22px ${FONT}`; ctx.fillStyle = '#fff2c0'; ctx.fillText('盟 · 安全', x + Math.cos(mid) * R * 0.62, y + Math.sin(mid) * R * 0.62 + 36); }
+    ctx.textBaseline = 'alphabetic';
+  }
+  if (coreR) { ctx.fillStyle = hot ? `rgba(230,80,50,${0.16 + 0.1 * Math.sin(S.t * 12)})` : 'rgba(230,80,50,0.1)'; ctx.beginPath(); ctx.arc(x, y, coreR, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(230,90,60,0.7)'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = 'rgba(255,200,170,0.8)'; ctx.font = `900 20px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('中原', x, y + 7); }
+  ctx.strokeStyle = 'rgba(150,110,60,0.75)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.stroke();
+  ctx.restore();
+}
+function drawLSUnder() {
+  const M = S.lsMap;
+  if (M) { const a = M.st === 'strike' ? Math.max(0, 1 - (S.t - M.strikeT) / 0.5) : Math.min(1, (S.t - M.born) / 0.25); drawTxMap(M.x, M.y, M.R, M.rot, a, M.ally, [0, 1, 2].filter(k => k !== M.ally), M.core, false); }
+  const Z = S.lsLend;
+  if (Z) { // 借给你的荆州：金色一圈，到期变红
+    const warn = Z.st === 'warn', bl = 0.5 + 0.5 * Math.sin(S.t * (warn ? 22 : 4));
+    ctx.save();
+    ctx.fillStyle = warn ? `rgba(230,70,50,${0.12 + 0.12 * bl})` : 'rgba(255,215,130,0.12)'; ctx.beginPath(); ctx.arc(Z.x, Z.y, Z.R, 0, TAU); ctx.fill();
+    ctx.strokeStyle = warn ? `rgba(255,90,60,${0.6 + 0.4 * bl})` : 'rgba(255,215,130,0.7)'; ctx.lineWidth = warn ? 5 : 3; ctx.setLineDash(warn ? [] : [14, 8]); ctx.beginPath(); ctx.arc(Z.x, Z.y, Z.R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = warn ? 'rgba(255,170,150,0.85)' : 'rgba(255,230,170,0.6)'; ctx.font = `900 40px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText(warn ? '讨' : '荆州', Z.x, Z.y + 14);
+    if (!warn) { ctx.font = `700 15px ${FONT}`; ctx.fillText(`借期 ${Math.max(0, Z.lendEnd - S.t).toFixed(1)}s · 里面伤害 +${Math.round(Z.u.buff * 100)}%`, Z.x, Z.y + 40); }
+    ctx.restore();
+  }
+  for (const z of S.lsZones) { // 借荆州（技能）：淡淡一圈
+    ctx.save(); ctx.strokeStyle = 'rgba(255,220,150,0.45)'; ctx.lineWidth = 2; ctx.setLineDash([10, 8]); ctx.beginPath(); ctx.arc(z.x, z.y, z.r, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(255,220,150,0.06)'; ctx.fill(); ctx.fillStyle = 'rgba(255,225,160,0.35)'; ctx.font = `900 28px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('荆', z.x, z.y + 10); ctx.restore();
+  }
+  for (const m of S.lsMaps) { const a = Math.min(1, m.t / 0.2, Math.max(0, (0.25 + 3 * m.gap + 0.6 - m.t) / 0.4)) * 0.6; drawTxMap(m.x, m.y, m.R, m.rot, a, -1, m.k > 0 ? [m.k - 1] : null, 0, true); }
+}
+function drawLSOver() {}
+// 粮囷：圆仓身 + 草顶（有图用 buildings/liangqun.png），头顶血条
+function drawQun(t) {
+  const x = t.x, y = t.y, r = t.r, art = window.Assets.get('building:liangqun');
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(x, y, r * 1.1, r * 0.4, 0, 0, TAU); ctx.fill();
+  if (art) { const w = r * 3, h = w * art.naturalHeight / art.naturalWidth; ctx.drawImage(art, x - w / 2, y - h + r * 0.4, w, h); }
+  else {
+    ctx.fillStyle = t.flash > 0 ? '#f8ecd0' : '#b88a50'; ctx.beginPath(); ctx.rect(x - r, y - r * 1.6, r * 2, r * 1.6); ctx.fill();               // 仓身
+    ctx.fillStyle = '#8a6438'; for (let i = 1; i < 4; i++) ctx.fillRect(x - r, y - r * 1.6 + i * r * 0.4, r * 2, 3);                                // 箍
+    ctx.fillStyle = '#d8b860'; ctx.beginPath(); ctx.moveTo(x - r * 1.25, y - r * 1.55); ctx.lineTo(x, y - r * 2.6); ctx.lineTo(x + r * 1.25, y - r * 1.55); ctx.closePath(); ctx.fill(); // 草顶
+    ctx.strokeStyle = '#7a5a28'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#5a3a18'; ctx.font = `900 ${Math.round(r * 0.8)}px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('囷', x, y - r * 0.55);
+  }
+  headBar(x, y - r * 2.9, 64, t.hp / t.maxHp, '#e0c070', '粮囷');
 }
 
 // —— 两人掉的东西（玩家这边：细、淡、不发光）——
@@ -14065,6 +14861,11 @@ function castSmj() {
   const p = S.player, M = S.smj, def = SMJ.skills[M.id], L = def.levels[Math.min(M.lv, def.levels.length) - 1], rgb = def.rgb;
   M.t = S.t + L.cd;
   switch (M.id) {
+    case 'xiezei': { // 挟贼为兵（魔典韦）：抓起两个魔兵当飞锤绕身抡，最后一起砸向最近的名将（见 updateMDW）
+      S.mdwXzs.push({ L, rgb, t: 0, th: rand(0, TAU), dir: Math.random() < 0.5 ? 1 : -1, ar: L.armR * p.areaMul, types: ['foot', 'shield'], hits: new Map(), thrown: false });
+      sfx('swing');
+      break;
+    }
     case 'guixin': { // 天下归心（神曹操）：身边一大圈小兵吸到你跟前、定住；名将、精英只定住，不吸过来
       let n = 0;
       near(p.x, p.y, L.r + 48, e => {
@@ -15305,6 +16106,7 @@ function updateBoss(e, dt) {
   if (g.dongfeng && zyTick(e, dt)) return; // 神周瑜：既生瑜冲杀、箭疮跪地、周郎顾时停住
   if (g.mojiao && mojiaoTick(e, dt)) return; // 魔张角：数身边的信众
   if (g.xuetong && moxiaTick(e, dt)) return; // 魔夏侯惇：血瞳的朝向；啖睛化魔时等血瞳
+  if (g.wancheng && mdwTick(e, dt)) return; // 魔典韦：掷戟、走过去拔戟；失戟后徒手扑抓；死而不倒
   if (g.mozhen && mozhenTick(e, dt)) return; // 魔甄姬：凌波魔迹；化蛇以后整条大蛇自己走（serpentTick）
   if (g.fangu) weiFace(e, dt); // 魏延：脑后反骨，他有朝向
   if (g.liuxiang) xunyuTick(e, dt); // 荀彧：留香，走过的地方留下香雾
@@ -15658,6 +16460,7 @@ function updateBuilding(e, dt) {
   if (def.bag) { bagTick(e, dt); return; } // 神郭嘉的锦囊：遗计炸开、定辽东结束就收掉
   if (def.gaolu) { gaoluTick(e, dt); return; } // 袁绍的高橹：朝你放箭，到时塌掉
   if (def.grain) { grainTick(e, dt); return; } // 袁绍的乌巢粮囤：给他回血、来大戟士，到时撤走
+  if (def.granary2) { qunTick(e, dt); return; } // 鲁肃的粮囷：朝四周喷米粒，到时塌掉
   if (def.cageBar) { cageBarTick(e, dt); return; } // 姜维铁笼山的锈栏：笼子散了就收掉
   if (def.bloodEye) { xtEyeTick(e, dt); return; }  // 魔夏侯惇的血瞳：追着你放血光
   if (def.gearCore) { if (!S.hyFort || S.hyFort.core !== e) e.dead = true; return; } // 黄月英的机关枢纽：机关城收起就跟着收掉
@@ -15973,7 +16776,7 @@ function updateProjectiles(dt) {
           b.dead = true;
           return;
         }
-        hitEnemy(e, b.far ? b.dmg * (1 + b.far * Math.min(1, Math.hypot(b.x - b.x0, b.y - b.y0) / 600)) : b.dmg, { kb: b.kb, kbAngle: Math.atan2(b.vy, b.vx), el: b.el || null, ally: b.ally, critAdd: b.critAdd }); // critAdd：侠客落地必暴时放的剑气 // 落日弓：飞出 600 以外伤害最多 +far
+        hitEnemy(e, (b.far ? b.dmg * (1 + b.far * Math.min(1, Math.hypot(b.x - b.x0, b.y - b.y0) / 600)) : b.dmg) * (b.grow ? 1 + Math.min(b.growMax, b.grow * b.pn++) : 1), { kb: b.kb, kbAngle: Math.atan2(b.vy, b.vx), el: b.el || null, ally: b.ally, critAdd: b.critAdd, shieldK: b.shieldK }); // grow：洞贯弓每穿过一个敌人伤害再涨一截；shieldK：打名将护盾更狠 // critAdd：侠客落地必暴时放的剑气 // 落日弓：飞出 600 以外伤害最多 +far
         if (b.slow && !e.building) { e.slowF = e.slowT > S.t ? Math.min(e.slowF, b.slow) : b.slow; e.slowT = Math.max(e.slowT, S.t + 1.2); } // 胡笳：扫到的走不快
         if (b.stick && !e.dead) stickFeather(e, b); // 凤翎：钉进敌人身上，片刻后炸开
         if (--b.pierce <= 0) b.dead = true;
@@ -16445,6 +17248,17 @@ function castShenbing(sb) {
   const a = angleTo(p.x, p.y, tgt.x, tgt.y);
   sb.flash = 0.45; sb.aim = { x: tgt.x, y: tgt.y };
   switch (def.type) {
+    case 'jiChain': { // 宛城魔戟（魔典韦）：两柄魔戟飞到敌群两边插下，中间拉一道魔火锁链灼烧，到时两头炸开（见 updateMDW）
+      const nx = -Math.sin(a), ny = Math.cos(a), h = def.apart / 2 * p.areaMul;
+      S.mdwChains.push({ def, dmg, sx: p.x, sy: p.y, ax: tgt.x + nx * h, ay: tgt.y + ny * h, bx: tgt.x - nx * h, by: tgt.y - ny * h, t: 0, fly: 0.3, landed: false, tickT: 0, until: S.t + 0.3 + def.burnT });
+      sfx('swing');
+      break;
+    }
+    case 'tianxiaMap': { // 天下图（鲁肃）：敌群脚下铺开天下图，魏箭雨、蜀铁骑、吴火攻依次出手（见 updateLS）
+      S.lsMaps.push({ x: tgt.x, y: tgt.y, R: def.mapR * p.areaMul, rot: rand(0, TAU), gap: def.gap, dmg, t: 0, k: 0 });
+      sfx('pick');
+      break;
+    }
     case 'sbShip': { // 锦帆楼船：从你身后朝敌群开过去，一路朝两侧最近的敌人放箭（见 updateGL）
       const back = def.run * 0.25;
       S.sbShips.push({ x: p.x - Math.cos(a) * back, y: p.y - Math.sin(a) * back, a, speed: def.speed, left: def.run, shipL: def.shipLen, shipW: 70, shotT: 0, every: def.shotEvery, dmg });
@@ -19091,7 +19905,7 @@ function snapshot() {
   return {
     v: 1, saved: Date.now(), origin: S.origin.id, t: S.t, kills: S.kills,
     ch: S.ch, chStart: S.chStart, chapterT: S.chapterT, nextBossOk: S.nextBossOk, evIdx: S.evIdx, draws: S.draws,
-    endless: S.endless, endlessStart: S.endlessStart, endlessT: S.endlessT, lastBoss: S.lastBoss, bossBag: S.bossBag, bossRound: S.bossRound, qiaoDone: !!S.qiaoDone, specialDone: S.specialDone, revived: !!S.revived, adGold: !!S.adGold, gateRound: S.gateRound || 0, gateAgainAt: S.gateAgainAt || 0, shenRound: S.shenRound || 0, shenAgainAt: S.shenAgainAt || 0, zhugeRound: S.zhugeRound || 0, zhugeAgainAt: S.zhugeAgainAt || 0, mowangRound: S.mowangRound || 0, mowangAgainAt: S.mowangAgainAt || 0, guanRound: S.guanRound || 0, guanAgainAt: S.guanAgainAt || 0, guojiaRound: S.guojiaRound || 0, guojiaAgainAt: S.guojiaAgainAt || 0, caoRound: S.caoRound || 0, caoAgainAt: S.caoAgainAt || 0, jiaoRound: S.jiaoRound || 0, jiaoAgainAt: S.jiaoAgainAt || 0, moxiaRound: S.moxiaRound || 0, moxiaAgainAt: S.moxiaAgainAt || 0, mozhenRound: S.mozhenRound || 0, mozhenAgainAt: S.mozhenAgainAt || 0, maRound: S.maRound || 0, maAgainAt: S.maAgainAt || 0, zyRound: S.zyRound || 0, zyAgainAt: S.zyAgainAt || 0,
+    endless: S.endless, endlessStart: S.endlessStart, endlessT: S.endlessT, lastBoss: S.lastBoss, bossBag: S.bossBag, bossRound: S.bossRound, qiaoDone: !!S.qiaoDone, specialDone: S.specialDone, revived: !!S.revived, adGold: !!S.adGold, gateRound: S.gateRound || 0, gateAgainAt: S.gateAgainAt || 0, shenRound: S.shenRound || 0, shenAgainAt: S.shenAgainAt || 0, zhugeRound: S.zhugeRound || 0, zhugeAgainAt: S.zhugeAgainAt || 0, mowangRound: S.mowangRound || 0, mowangAgainAt: S.mowangAgainAt || 0, guanRound: S.guanRound || 0, guanAgainAt: S.guanAgainAt || 0, guojiaRound: S.guojiaRound || 0, guojiaAgainAt: S.guojiaAgainAt || 0, caoRound: S.caoRound || 0, caoAgainAt: S.caoAgainAt || 0, jiaoRound: S.jiaoRound || 0, jiaoAgainAt: S.jiaoAgainAt || 0, moxiaRound: S.moxiaRound || 0, moxiaAgainAt: S.moxiaAgainAt || 0, mozhenRound: S.mozhenRound || 0, mozhenAgainAt: S.mozhenAgainAt || 0, maRound: S.maRound || 0, maAgainAt: S.maAgainAt || 0, zyRound: S.zyRound || 0, zyAgainAt: S.zyAgainAt || 0, mdwRound: S.mdwRound || 0, mdwAgainAt: S.mdwAgainAt || 0,
     achKills: S.achKills || 0, achBuilt: S.achBuilt || [], revivedAt: S.revivedAt, jxKills: S.jxKills || 0,
     player: { level: p.level, xp: p.xp, hp: p.hp },
     weapons: S.weapons.map(w => ({ id: w.id, lv: w.lv })), skills: S.skills.map(s => ({ id: s.id, lv: s.lv })),
@@ -19137,7 +19951,7 @@ function continueRun() {
   newState(r.origin);
   const p = S.player;
   for (const k of ['t', 'kills', 'ch', 'chStart', 'chapterT', 'nextBossOk', 'evIdx', 'draws', 'endless', 'endlessStart', 'endlessT', 'lastBoss', 'bossBag', 'bossRound',
-    'passives', 'elements', 'bonus', 'blessings', 'allyPower', 'defeated', 'sbPity', 'goldRun', 'dmgBy', 'dmgT0', 'healBy', 'adRerolls', 'shibieT0', 'caiN', 'terrSeed', 'terrSeen', 'qy', 'qyNext', 'qyLast', 'qyWx', 'qyBook', 'qyCharm', 'startDmg', 'xpMul', 'forgeReady', 'pendingLevels', 'eliteT', 'buildingT', 'ultT', 'qiaoDone', 'specialDone', 'revived', 'adGold', 'gateRound', 'gateAgainAt', 'shenRound', 'shenAgainAt', 'zhugeRound', 'zhugeAgainAt', 'mowangRound', 'mowangAgainAt', 'guanRound', 'guanAgainAt', 'guojiaRound', 'guojiaAgainAt', 'caoRound', 'caoAgainAt', 'jiaoRound', 'jiaoAgainAt', 'moxiaRound', 'moxiaAgainAt', 'mozhenRound', 'mozhenAgainAt', 'maRound', 'maAgainAt', 'zyRound', 'zyAgainAt', 'achKills', 'achBuilt', 'revivedAt', 'jxKills', 'noRank', 'shura', 'endlessPick', 'smiteT', 'dpsSaved', 'shuraGa', 'soulRun', 'fuseNo', 'fuseAsk', 'orders', 'orderT']) if (r[k] !== undefined) S[k] = r[k];
+    'passives', 'elements', 'bonus', 'blessings', 'allyPower', 'defeated', 'sbPity', 'goldRun', 'dmgBy', 'dmgT0', 'healBy', 'adRerolls', 'shibieT0', 'caiN', 'terrSeed', 'terrSeen', 'qy', 'qyNext', 'qyLast', 'qyWx', 'qyBook', 'qyCharm', 'startDmg', 'xpMul', 'forgeReady', 'pendingLevels', 'eliteT', 'buildingT', 'ultT', 'qiaoDone', 'specialDone', 'revived', 'adGold', 'gateRound', 'gateAgainAt', 'shenRound', 'shenAgainAt', 'zhugeRound', 'zhugeAgainAt', 'mowangRound', 'mowangAgainAt', 'guanRound', 'guanAgainAt', 'guojiaRound', 'guojiaAgainAt', 'caoRound', 'caoAgainAt', 'jiaoRound', 'jiaoAgainAt', 'moxiaRound', 'moxiaAgainAt', 'mozhenRound', 'mozhenAgainAt', 'maRound', 'maAgainAt', 'zyRound', 'zyAgainAt', 'mdwRound', 'mdwAgainAt', 'achKills', 'achBuilt', 'revivedAt', 'jxKills', 'noRank', 'shura', 'endlessPick', 'smiteT', 'dpsSaved', 'shuraGa', 'soulRun', 'fuseNo', 'fuseAsk', 'orders', 'orderT']) if (r[k] !== undefined) S[k] = r[k];
   setShura(S.shura);
   S.weapons = r.weapons.map(w => ({ id: w.id, lv: w.lv, t: 0.3 }));
   S.skills = r.skills.map(s => ({ id: s.id, lv: s.lv, t: 1 }));
@@ -20491,6 +21305,7 @@ function drawBuilding(e) {
   if (e.def.gearCore) { drawGearCore(e); return; } // 机关城的机关枢纽
   if (e.def.cun) { drawCun(e); return; }           // 大蛇的七寸
   if (e.def.tome) { drawTome(e); return; }         // 吕蒙的兵书
+  if (e.def.granary2) { drawQun(e); return; }      // 鲁肃的粮囷
   const p = S.player, def = e.def, spr = buildingSprite(e.bid, e.flash > 0);
   const footY = e.y + e.r * 0.55;
   ctx.drawImage(spr.c, e.x - spr.w / 2, footY - spr.h, spr.w, spr.h);
@@ -20908,6 +21723,12 @@ function drawProjectiles() {
       ctx.globalCompositeOperation = 'source-over';
       FX.fan(ctx, b.x, b.y + b.r * 0.4, b.r * 1.5, b.spin, '220,70,50', 1);
       ctx.globalAlpha = 1;
+      continue;
+    }
+    if (b.kind === 'rice') { // 鲁肃指囷相赠的米粒：白米粒，外面一圈淡红提示危险
+      ctx.globalCompositeOperation = 'lighter'; FX.glow(ctx, b.x, b.y, b.r * 2.6, '255,120,80', 0.45); ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = '#fff6e0'; ctx.beginPath(); ctx.ellipse(b.x, b.y, b.r, b.r * 0.6, Math.atan2(uy, ux), 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#c89a50'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.globalAlpha = 1;
       continue;
     }
     if (b.kind === 'page') { // 兵书万卷：悬着 / 飞来的书页，外面一圈红光提示危险

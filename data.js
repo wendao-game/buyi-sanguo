@@ -439,6 +439,19 @@ window.GAME_DATA = {
         { dmg: 48, cd: 0.6, count: 3, speed: 1020, pierce: 6, far: 1.0, note: '一次三箭，百步穿杨', fan: 0.1 },
       ],
     },
+    // 洞贯弓（鲁肃，2026-12-17）：「肃乃植盾，引弓射之，矢皆洞贯」。箭穿透一路所有敌人（pierce 很大），每穿过一个、后面的伤害 +grow（最多 +growMax）；
+    //   打名将的护盾 ×shieldK（见 game.js 的 projectile 命中）
+    dongguan: {
+      name: '洞贯弓', icon: '贯', type: 'projectile', general: '鲁肃', tags: ['bow'],
+      desc: '鲁肃的硬弓。「矢皆洞贯」：箭穿透一路所有敌人，每穿过一个，后面的伤害就更高；打名将的护盾更狠。',
+      levels: [
+        { dmg: 18, cd: 0.8, count: 1, speed: 820, pierce: 99, grow: 0.1, growMax: 0.5, shieldK: 1.3 },
+        { dmg: 23, cd: 0.76, count: 1, speed: 850, pierce: 99, grow: 0.1, growMax: 0.5, shieldK: 1.35, note: '伤害 +5' },
+        { dmg: 27, cd: 0.72, count: 2, speed: 880, pierce: 99, grow: 0.12, growMax: 0.6, shieldK: 1.4, fan: 0.12, note: '一次两箭，越穿越痛' },
+        { dmg: 33, cd: 0.68, count: 2, speed: 900, pierce: 99, grow: 0.12, growMax: 0.6, shieldK: 1.45, fan: 0.12, note: '伤害 +6，破盾更狠' },
+        { dmg: 42, cd: 0.6, count: 3, speed: 940, pierce: 99, grow: 0.15, growMax: 0.75, shieldK: 1.5, fan: 0.12, note: '一次三箭，矢皆洞贯' },
+      ],
+    },
     hujia: {
       name: '胡笳', icon: '笳', type: 'jiaWave', general: '蔡文姬', tags: ['spell', 'art'],
       desc: '蔡文姬的胡笳。朝敌人吹出一道弯弯的声浪，一路穿过敌群，被扫到的敌人走不快。',
@@ -1402,6 +1415,32 @@ window.GAME_DATA = {
         { cd: 3.5, count: 9, range: 450, past: 120, wait: 0.45, w: 44, dmg: 62, note: '拔矢啖睛：一次九支，伤害 +12' },
       ],
     },
+    // 恶来扑擒（魔典韦，2026-12-17）：每 cd 秒，range 以内最强的敌人（名将 > 精英 > 血最厚的）脚下伸出一只魔气巨手，抓起来摔在地上：
+    //   它挨 dmg、身边 splash 以内的敌人挨 splashK 倍、被震开；小兵、精英晕 stun 秒，名将定住 root 秒（名将不吃晕）
+    pujin: {
+      name: '恶来扑擒', icon: '擒', type: 'grabSlam', general: '魔典韦', tags: ['spell'],
+      desc: '一只魔气巨手从地里伸出，抓起身边最强的敌人摔在地上：它伤得最重，身边的敌人被震开；名将也会被定住片刻。',
+      levels: [
+        { cd: 7, range: 420, dmg: 90, splash: 110, splashK: 0.5, stun: 0.8, root: 0.5 },
+        { cd: 6.6, range: 440, dmg: 110, splash: 120, splashK: 0.5, stun: 0.8, root: 0.5, note: '伤害 +20' },
+        { cd: 6.2, range: 460, dmg: 132, splash: 130, splashK: 0.55, stun: 0.9, root: 0.6, note: '冷却更短，震得更远' },
+        { cd: 5.8, range: 480, dmg: 158, splash: 140, splashK: 0.6, stun: 1, root: 0.7, note: '伤害 +26' },
+        { cd: 5.2, range: 520, dmg: 195, splash: 160, splashK: 0.7, stun: 1.2, root: 0.8, note: '恶来擒王：冷却更短、伤害 +37' },
+      ],
+    },
+    // 借荆州（鲁肃，2026-12-17）：每 cd 秒在你脚下画一块「荆州」（半径 r，留 dur 秒）：你站在里面伤害 +dmgUp、每秒回 heal 比例的生命；
+    //   到期「讨荆州」：圈里落满箭，圈里的敌人挨 dmg 一下
+    jiejingzhou: {
+      name: '借荆州', icon: '荆', type: 'lendZone', general: '鲁肃', tags: ['spell'],
+      desc: '在脚下画一块「荆州」借给自己：站在里面伤害提高、慢慢回血；到期讨还时圈里落满箭，伤到圈里的敌人。',
+      levels: [
+        { cd: 14, r: 190, dur: 8, dmgUp: 0.2, heal: 0.006, dmg: 80 },
+        { cd: 13.5, r: 200, dur: 8, dmgUp: 0.22, heal: 0.007, dmg: 100, note: '讨还伤害 +20' },
+        { cd: 13, r: 215, dur: 8.5, dmgUp: 0.25, heal: 0.008, dmg: 120, note: '地盘更大，加伤更多' },
+        { cd: 12.5, r: 230, dur: 9, dmgUp: 0.28, heal: 0.009, dmg: 145, note: '借得更久' },
+        { cd: 12, r: 250, dur: 10, dmgUp: 0.32, heal: 0.01, dmg: 180, note: '借而不还：地盘最大，讨还最狠' },
+      ],
+    },
   },
 
   // 物品（被动）：每级效果叠加；unique 物品只能从武将处获得；origin 物品只有这个出身能刷到
@@ -1533,6 +1572,14 @@ window.GAME_DATA = {
     xuetong: { name: '血瞳', icon: '瞳', max: 1, unique: true, general: '魔夏侯惇', desc: '左眼化作一只血瞳：你面朝方向扇面里的敌人受到的伤害 +15%；暴击率 +5%', effects: { crit: 0.05 }, gaze: { half: 0.6, dmg: 0.15 } },
     // 刚烈魔印（魔夏侯惇）：每挨一下叠一层（最多 stack.max 层），每层伤害 +stack.per，stack.dur 秒没挨打就清零；受到的伤害 +hurt（同其他魔印）
     ganglieyin: { name: '刚烈魔印', icon: '烈', max: 1, unique: true, general: '魔夏侯惇', desc: '魔夏侯惇的血印：每挨一下伤害 +6%（最多 5 层，3 秒没挨打清零）；但受到的伤害 +10%', effects: {}, hurt: 0.1, stack: { per: 0.06, max: 5, dur: 3 } },
+    // 魔典韦的三件（2026-12-17）：
+    // 死而不倒：挨了致命一下不倒，锁 1 血 stand.dur 秒（期间伤害 ×stand.dmg），每 stand.cd 秒一次（走 game.js 的 lastStand → standDead）
+    sidaobudao: { name: '死而不倒', icon: '立', max: 1, unique: true, general: '魔典韦', desc: '“韦既死，贼方敢前”：生命上限 +40；挨了致命一下不倒，锁住 1 点血 3 秒，这 3 秒伤害翻倍（每 120 秒一次）', effects: { maxHp: 40 }, stand: { dur: 3, dmg: 1, cd: 120 } },
+    // 恶来魔印：离你越近的敌人受到的伤害越高（贴身 +near.max，到 near.R 外降到 0；hitEnemy 里乘）；但受到的伤害 +hurt
+    //   （原定「血越少越痛」和绝境重了，改成按距离）
+    elaiyin: { name: '恶来魔印', icon: '恶', max: 1, unique: true, general: '魔典韦', desc: '魔典韦的魔印：离你越近的敌人受到的伤害越高，贴身时 +35%，300 以外不加；但受到的伤害 +10%', effects: {}, hurt: 0.1, near: { R: 300, max: 0.35 } },
+    // 指囷（鲁肃）：每升 every 级，脚边掉一袋粮（回 heal 比例的生命）
+    zhiqun: { name: '指囷', icon: '囷', max: 1, unique: true, general: '鲁肃', desc: '“指囷相赠”：生命上限 +30；每升 5 级，脚边送你一袋粮，回 25% 生命', effects: { maxHp: 30 }, grain: { every: 5, heal: 0.25 } },
   },
 
   // 属性：冰火雷风。升级时有几率刷到（Lv 3 起），每种最高 5 级，四种都能学。
@@ -1855,6 +1902,14 @@ window.GAME_DATA = {
       desc: '洛水魔渊 · 黑水翻涌，水下有蛇影……' },
     // 七寸：魔甄姬化蛇后蛇身上那一节（第 luoshui.huashe.cun 节），跟着蛇身走；打它的伤害全额算到大蛇身上（打蛇头蛇身只算 body 倍）；本身不掉血
     qicun: { name: '七寸', icon: '寸', hp: 1, r: 30, xp: 0, special: true, cun: true, desc: '打蛇打七寸' },
+    // 宛城魔营（2026-12-17）：玩家 140 级时升起（西南；离别的神魔关隘太近会换方向）；营门着火，走近了营里往外扔火把（rocks），营里出西凉兵
+    //   攻破后魔典韦堵在营门口杀出来（moduan），被击败 again 秒后再起，每多一轮血量 +roundHp、伤害 +roundDmg
+    wanchengying: { name: '宛城魔营', icon: '宛', seal: '营门紧闭', hp: 13500, r: 66, xp: 98, special: true, noSeal: true, aggroR: 620, unlockLv: 140, again: 480, roundHp: 0.5, roundDmg: 0.25,
+      wake: ['宛城魔营', '营中火起，杀声震天……一个巨大的黑影堵在营门口'], reward: { type: 'moduan', gid: 'modianwei', msg: '营门轰然倒下……魔典韦挟双戟，堵在门口杀了出来！' },
+      rocks: { every: 1.4, count: 4, r: 70, delay: 0.9, spread: 180, dmg: 42, rgb: '255,120,40' }, spawn: { type: 'cavalry', every: 4, max: 6 },
+      desc: '宛城魔营 · 营中大火，营门口立着一个比门还高的黑影……' },
+    // 粮囷：鲁肃「指囷相赠」砸下来的大粮仓（2026-12-17）。血量放出来时按他的最大血量重设；朝四周喷米粒；打碎了米撒一地，变成回血的粮袋；不算杀敌
+    liangqun: { name: '粮囷', icon: '囷', hp: 300, r: 40, xp: 0, special: true, granary2: true, desc: '指囷相赠 · 打碎粮囷' },
   },
 
   // 神祠祝福：随机给一项，可以叠加
@@ -2467,6 +2522,31 @@ window.GAME_DATA = {
       banner: '江表虎臣 · 甘宁', line: '“锦帆贼甘兴霸在此——听见铃声，就该逃命了！”', rage: '“百骑劫营，片甲不还！”',
       look: { skin: '#d6a273', skinShade: '#ae7c50', robe: '#a8322a', trim: '#d8b040', armor: true, armorColor: '#6b4a2e', beard: 'short', eyes: 'fierce', brows: 'sharp', head: 'band', headColor: '#c8302a', plume: '#f4f0e8', weapon: 'dao', aura: '#e0a050', artFace: [0.48, 0.215, 0.36] },
     },
+    // 鲁肃（2026-12-17 加入第四章抽签池：榻上策、联刘抗曹）：文武双全的谋士，离你远远的（kite），放穿透箭、箭雨，召吴兵盾手挡在前面。
+    //   规则见 game.js 的「鲁肃 · 榻上策」
+    lusu: {
+      name: '鲁肃', title: '江东柱石 · 鲁子敬', icon: '肃', hp: 7500, speed: 100, dmg: 24, r: 31, color: '#2e4a6a',
+      attacks: ['volley', 'meteor', 'summon', 'volley', 'meteor'], interval: 2.4, kite: 280, summon: 4, summonType: 'shield',
+      volley: { count: 5, spread: 0.55, speed: 480, dmg: 20 },                             // 植盾引弓，矢皆洞贯
+      meteor: { count: 4, radius: 64, delay: 0.9, dmg: 20, rgb: '255,214,130' },           // 一阵箭雨
+      rewards: ['dongguan', 'jiejingzhou', 'zhiqun'],
+      ultRgb: '255,205,110', ultEvery: 10,
+      ults: [
+        // （尺寸叫 mapR、coreR、zoneR、side、dropR、beadR，不叫 R / r / w / len / range / radius / delay：名将强化会把那几个放大）
+        // 榻上策：以你为中心铺开天下图（半径 mapR），分成魏、蜀、吴三块（各 120°），中间一圈「中原」（半径 coreR）。每轮他跟一家结盟，那一块亮盟旗、是安全的；
+        //   先亮 tele 秒，然后另外两块和中原挨打（魏箭雨、蜀铁骑、吴火，dmg 倍）。一共 rounds 轮（暴怒多一轮），每轮天下图转一个角度、换一家结盟，轮与轮隔 gap 秒
+        { id: 'tashang', name: '榻上策', type: 'lsMap', rounds: 3, mapR: 600, coreR: 130, tele: 1.4, gap: 0.5, dmg: 1.0, pct: 0.08 },
+        // 借荆州：在你脚下画一块「荆州」（半径 zoneR），lend 秒内你站在里面伤害 +buff、每秒回 heal 比例的生命；
+        //   到期「讨荆州」：圈边亮红 warn 秒，然后圈里落满箭，还在里面的挨 dmg 倍
+        { id: 'jiejing', name: '借荆州', type: 'lsLend', zoneR: 220, lend: 7, warn: 1.5, buff: 0.3, heal: 0.02, dmg: 1.8, pct: 0.14 },
+        // 指囷相赠（血过半，只一次）：两座粮囷砸在你左右各 side 远（先亮 dropTele 秒落点，半径 dropR，砸中 dmg 倍）；落地后 dur 秒里每 waveEvery 秒朝四周喷一圈米粒
+        //   （每圈 beads 颗，空出 gapN 颗的缺口，缺口每圈转一点；每秒 beadSp 飞，半径 beadR，打中 bead 倍）。粮囷血量是他最大血量的 qunHp，
+        //   打碎了撒出 bags 袋粮（每袋回 bagHeal 比例的生命）；到时没碎就塌掉
+        { id: 'zhiqun', name: '指囷相赠', type: 'lsGrain', hpBelow: 0.5, once: true, side: 250, dropTele: 0.9, dropR: 100, dur: 6.5, waveEvery: 0.75, beads: 16, gapN: 4, beadSp: 240, beadR: 10, qunHp: 0.08, bags: 4, bagHeal: 0.06, dmg: 1.3, bead: 0.35, pct: 0.12 },
+      ],
+      banner: '江东柱石 · 鲁肃', line: '“孙刘联手，方可抗曹——阁下，又站在哪一边？”', rage: '“我以诚待人，你却步步相逼！”',
+      look: { skin: '#ecd0ae', skinShade: '#c8a882', robe: '#2e4a6a', trim: '#d8b060', armor: false, beard: 'goatee', beardColor: '#2a1e14', eyes: 'calm', brows: 'thin', head: 'scholar', headColor: '#1a2230', weapon: 'bow', aura: '#d8b060', artFace: [0.53, 0.22, 0.3] },
+    },
     // 吕蒙（2026-11-20 加入第五章，刘备之后、孙权之前：白衣渡江袭荆州）：近身砍、退开放箭。白衣渡江的商人走到你身边才亮刀；
     //   攻心封你一件兵器；血过半时士别三日，身边浮起兵书，打碎了他晕住，打不碎他刮目相看
     lvmeng: {
@@ -2768,6 +2848,33 @@ window.GAME_DATA = {
       banner: '血瞳营 · 魔夏侯惇', line: '“盲夏侯？哼——这只眼，看得见你的死期！”', rage: '“血瞳已开，你逃不出我的视线！”',
       look: { skin: '#c8a080', skinShade: '#98704e', robe: '#160a0e', trim: '#d02a2a', armor: true, armorColor: '#1e1418', beard: 'short', beardColor: '#0e0808', eyes: 'fierce', brows: 'bushy', head: 'helmet', headColor: '#140c10', plume: '#c01818', weapon: 'dao', aura: '#c01020', scar: true, artFace: [0.55, 0.285, 0.3] },
     },
+    // —— 魔典韦：140 级后西南方的宛城魔营放出（魔将，2026-12-17 加；封神线上排在魔董卓之后）。焦黑铁塔一样的身躯、赤膊缠着烧断的锁甲，背后宛城大火，双手两柄八十斤魔戟。
+    //   平时砸地、冲撞、召西凉魔兵；盗戟：隔一阵把双戟朝你掷过来插在地上（见下面的 wancheng.ji）；第一次打空血「死而不倒」（wancheng.stand）。
+    //   规则见 game.js 的「宛城魔营：魔典韦」 ——
+    modianwei: {
+      name: '魔典韦', el: 'fire', title: '宛城恶来 · 典韦', icon: '魔', hp: 42000, speed: 92, dmg: 34, r: 42, color: '#2a1008', camp: 'mo', wancheng: true,
+      attacks: ['slam', 'charge', 'slam', 'summon'], interval: 2.6, slamR: 200, chargeSpeed: 720, summon: 4, summonType: 'cavalry',
+      rewards: ['pujin', 'sidaobudao', 'elaiyin'],
+      ultRgb: '255,110,40', ultEvery: 11,
+      ults: [
+        // （尺寸叫 armR、weightR、palmR、poleL、poleW、slamL、slamW、throwL、throwW，不叫 R / r / w / len / range / radius / delay：名将强化会把那几个放大）
+        // 挟贼为兵：一手抓一个魔兵，抡成两个飞锤绕着自己转（离他 armR，锤子半径 weightR，每秒转 spin 弧度）；先亮 tele 秒转圈的范围，转 dur 秒、一边朝你走（每秒 walk）；
+        //   撞上受伤（dmg 倍，hitCd 秒最多一下）。最后两个兵朝你扔出来：先亮 throwTele 秒线（长 throwL、宽 throwW），每秒 throwSp 飞（throwDmg 倍）
+        { id: 'xiezei', name: '挟贼为兵', type: 'mdwFlail', tele: 0.9, dur: 5, armR: 300, weightR: 62, spin: 2.4, walk: 70, hitCd: 0.6, throwTele: 0.6, throwSp: 950, throwL: 900, throwW: 92, // 12-17 用户：范围加大（armR 230、weightR 48、throwL 760、throwW 74）
+          dmg: 1.2, throwDmg: 1.5, pct: 0.12 },
+        // 恶来扑擒：count 次朝你扑：先在你往前 lead 秒的位置亮一只巨掌（半径 palmR）tele 秒，然后每秒 leapSp 扑过去；
+        //   落地时你在巨掌里就被抓住，举起来 hold 秒后摔在地上（dmg 倍）、晕 stun 秒。两扑之间歇 gap 秒
+        { id: 'puqin', name: '恶来扑擒', type: 'mdwGrab', count: 3, lead: 0.35, palmR: 125, // 12-17 用户：范围加大（palmR 95、tele 0.8；掌大了亮久一点，移速 170 往侧面跑还来得及）
+          tele: 0.9, leapSp: 1500, hold: 0.5, stun: 0.6, gap: 0.35, dmg: 1.6, pct: 0.16 },
+        // 一手擎旗（2026-12-17 用户加的第三招）：「牙门旗长大，人莫能胜，韦一手建之」。他站定擎起牙门大旗：先亮 tele 秒旗杆够得着的圈（半径 poleL）和起手方向；
+        //   旗杆（宽 poleW）绕着他抡 turns 圈（暴怒多一圈，每圈 turnT 秒，一圈正、一圈反），从你背后那边起手；扫到受伤（dmg 倍）、被撞开，每圈最多一下。
+        //   最后旗杆朝你砸下来：先亮 slamTele 秒线（长 slamL、宽 slamW），砸中 slamDmg 倍
+        { id: 'qingqi', name: '一手擎旗', type: 'mdwBanner', tele: 1.1, poleL: 680, poleW: 64, hugR: 95, turns: 2, turnT: 2.8, pause: 0.6, slamTele: 0.7, slamL: 950, slamW: 140, // 12-17 用户：范围加大（poleL 540、poleW 50、slamL 780、slamW 110）
+          dmg: 1.2, slamDmg: 1.6, pct: 0.12 },
+      ],
+      banner: '宛城魔营 · 魔典韦', line: '“主公在帐中安睡——谁敢近前一步，就把命留下！”', rage: '“戟没了？哈！我这双手，一样撕得碎你！”',
+      look: { skin: '#8a5a3a', skinShade: '#64402a', robe: '#1e0c08', trim: '#e05a20', armor: false, beard: 'short', beardColor: '#120806', eyes: 'fierce', brows: 'bushy', head: 'band', headColor: '#a8281a', weapon: 'twinji', aura: '#e0501a', scar: true, artFace: [0.53, 0.36, 0.36] },
+    },
     // —— 魔甄姬：100 级后洛水魔渊放出（魔将，2026-11-19 加；封神线上排在魔张角、双将之后，魔夏侯惇之前）。墨绿配暗紫，身上缠着一条黑鳞水蛇，手持骨笛。
     //   平时放寒毒冰针、水柱、凌波滑步；凌波魔迹：走过的地方留黑水（见下面的 luoshui.trail）。第一次打空血「魔血尽 · 化蛇」：化成大蛇，打七寸（见 luoshui.huashe）。
     //   规则见 game.js 的「洛水魔渊：魔甄姬」 ——
@@ -3030,6 +3137,18 @@ window.GAME_DATA = {
     gaze: { gazeR: 520, half: 0.36, turn: 0.35, fill: 1.2, ebb: 0.6, tele: 0.55, cutR: 150, dmg: 1.4, cd: 2.5 },
     tunjing: { time: 12, eyeHp: 0.04, eyeSpeed: 170, hover: 380, flee: 0.6, beamEvery: 1.6, beamTele: 0.7, beamLen: 900, beamW: 60, beam: 1.0, near: 240, cap: 0.2, revive: 0.4, wide: 1.5, fast: 0.8 },
   },
+  // 魔典韦的规则（2026-12-17，见 game.js 的「宛城魔营：魔典韦」）
+  //   盗戟（ji）：他手里有戟、没放大招时，每 every 秒把 count 柄短戟呈扇形朝你掷过来（正中一柄对准你，相邻两柄差 spread 弧度，先亮 tele 秒线，宽 lineW；飞过你再往前 past 远插进地里，每秒 speed），
+  //     飞的路上撞到你受伤（dmg 倍）。戟插在地上 stick 秒（发光），这时他不出招、走过去拔（每秒 speed × fetch）；走到 pickR 以内就拔回去。
+  //     你先踩到（stealR 以内）就把戟偷走。这一把戟都有了着落以后：偷走了几柄，他就徒手 bare 秒——受到的伤害 +vuln × 柄数、出手间隔 ×atkK，
+  //     还每 grabEvery 秒扑过来抓你一下（巨掌半径 grabR，先亮 grabTele 秒，抓中 grabDmg 倍、晕 grabStun 秒）；到时魔气重铸铁戟。没人拔的戟 stick 秒后自己飞回他手里
+  //   死而不倒（stand）：第一次打空血不死，拄着双戟站着不倒、狂暴 time 秒（走得快 speed 倍、出手间隔 ×atkK、不放大招）；这时只有离他 near 以内打出的伤害才算数，
+  //     累计打够他最大血量的 need 他才真倒下；到时没打够，魔血回涌，带 revive 的血复生（封神「禁疗」打折）
+  wancheng: {
+    ji: { every: 9, first: 4, count: 5, spread: 0.15, tele: 0.8, // 12-17 用户试玩说偏弱：戟 2 → 5 柄（濮阳典韦掷小戟「十步乃白之」）、亮线 0.65 → 0.8、每柄易伤 0.2 → 0.12；扇面 ±0.3 弧度：移速 170 在 300～700 远往侧面跑都来得及
+       lineW: 56, speed: 1000, past: 150, dmg: 1.0, stick: 6, fetch: 2.2, pickR: 60, stealR: 48, bare: 12, vuln: 0.12, atkK: 0.7, grabEvery: 3.5, grabR: 85, grabTele: 0.7, grabDmg: 1.3, grabStun: 0.5 },
+    stand: { time: 12, near: 300, need: 0.2, revive: 0.4, speed: 1.3, atkK: 0.6 },
+  },
   // 魔甄姬的规则（2026-11-19）
   //   凌波魔迹（trail）：她走动时每 every 秒在脚下留一摊黑水（半径 trailR，留 life 秒）：踩上去走不快、每 tick 秒掉 dot 倍她的伤害（寒毒）
   //   魔血尽 · 化蛇（huashe）：第一次打空血不死，化成大蛇，带 hp 比例的血（封神「禁疗」打折）；蛇头、蛇身只吃 body 倍伤害，身上第 cun 节是「七寸」，打它吃全额（七寸是单独一个靶子）。
@@ -3133,6 +3252,8 @@ window.GAME_DATA = {
     jiangwei: { death: '吾计不成……乃天命也……', ult: { jiufa: '九伐中原——丞相，看着！', tielong: '铁笼山中，插翅难飞！', jiange: '剑阁一夫当关——你过不去！' } },
     menghuo: { death: '丞相天威……南人……不复反矣……', ult: { xiangbing: '象兵——给我踏平他！', duquan: '南中四泉，喝一口就别想走！', nanman: '藤甲在身，刀枪不入！' }, capture: '不服！放我回去，再战一场！' },
     mozhenji: { death: '洛水……终于……不冷了……', ult: { chanshen: '灵蛇绕身，缠住你了。', xuanwo: '洛水倒卷——沉下来吧。', huashe: '魔血已尽……那就让你看看，我真正的样子！', panrao: '盘起来……一个也别想走！', qianyuan: '潜入深渊……你看得见我吗？' } },
+    modianwei: { death: '主公……快走……典韦……守住了……', ult: { xiezei: '拿你们的人——砸你们的人！', puqin: '过来！让我捏碎你！', qingqi: '牙门大旗，一手擎之——都给我退！', stand: '谁敢近前一步！', bare: '戟没了？谁敢近前一步！我这双手，一样撕碎你！' } },
+    lusu: { death: '孙刘……切不可……相争……', ult: { tashang: '天下三分，鼎足之势——这一轮，我联谁？', jiejing: '荆州，先借你——到时候，可是要还的。', zhiqun: '三千斛米在此——指囷相赠！' } },
     moxiahoudun: { death: '这只眼……终究……还给天了……', ult: { bashi: '箭来——箭回！', mangdou: '黑暗里，我看得比你清楚！', tunjing: '父精母血——吞了它，化作魔！' } },
     modongzhuo: { death: '奉先……奉先何在……', ult: { fenshao: '烧！给我烧个干净！', suolian: '天子的锁链，谁也挣不脱！', jiuchi: '酒池肉林，与孤同醉！', mowang: '魔王临世，天下皆奴！' } },
     shenzhuge: { death: '悠悠苍天，曷此其极……', ult: { bamen: '八门已闭，生门只有一扇。', bamen2: '八阵随天转，生门亦无常。', tianfu: '八阵随天转，生门亦无常。', guanxing: '夜观天象，星落如雨。', kongcheng: '城门大开，请君入城。', rangxing: '七星灯明，吾命未绝！', pozhen: '好！竟能识破生门……' } },
@@ -3227,6 +3348,8 @@ window.GAME_DATA = {
       menghuo: { note: '第六章「南征北伐」的章末名将，祝融夫人随行。七擒七纵：前六次打空血都不死，被擒走几秒后放回来，一次比一次强，第七次才真倒下。', ults: { xiangbing: '画面一侧亮出几条冲锋道，战象一波波冲过来，每波都有空道，每波换一边。', duquan: '你身边冒出四眼毒泉，慢慢往外漫，踩进去会中毒、走不快。', nanman: '血过半后一圈藤甲兵围上来，刀枪不入，只怕火。' } },
       zhangliao: { ults: { hubei: '领着一队骑兵排成箭头形冲过你，冲过去以后两翼的骑兵在两侧掉头冲回来，中间那条路是空的。', liaolai: '四下变暗，他隐去身形，几次从画面外横冲过你，画面边上会先亮红箭头，最后一次两个方向一起冲。', xiaoyao: '血过半后一圈魏军盾兵把你围住，他在圈里冲进冲出几趟，最后一趟冲向你；冲完盾兵一起往里压。' } },
       mozhenji: { note: '100 级时在洛水魔渊里。凌波魔迹：她走过的地方留下黑水，踩上去走不快、被寒毒扣血。第一次打空血「魔血尽 · 化蛇」：化成一条大蛇，蛇头蛇身只吃两成半伤害，身上发亮的那一节「七寸」吃全额——打蛇打七寸。大蛇会咬、甩尾、吐毒，撞上蛇身也会受伤。', ults: { chanshen: '一条蛇影绕着你游一圈，游过的地方是蛇身、过不去；蛇头追上蛇尾圈就合上、往里勒。预警时地上的箭头是蛇头游的方向——往反方向、蛇尾那头跑，最晚被封住。', xuanwo: '她脚下卷起漩涡把你往里吸，中心是蛇口；一边往外走，一边躲身边冒出来的水柱。', panrao: '（大蛇）蛇身盘成一大圈把你圈在里面，蛇头横穿圈子连扑三次，每次先亮线；七寸就在圈上，这时最好打。', qianyuan: '（大蛇）潜进水里打不到，水下的波纹从你脚下冒出来追着你（比你慢，一直走就甩得开），停住变红后破水而出，连着四次；最后一次冒出来它会晕一会儿。' } },
+      modianwei: { note: '140 级时在西南方的宛城魔营里。盗戟：他隔一阵把一把五柄短戟呈扇形朝你掷过来（正中一柄对准你，往侧面跑出扇面才躲得开），戟插在地上发光，他要走过去拔；你抢先踩上去就把戟偷走——丢了戟他改用徒手，受到的伤害更高，但出手更快，还会扑过来抓你，偷得越多他越好打，十几秒后魔气重铸铁戟。第一次打空血「死而不倒」：他拄着双戟站着不倒、狂暴十二秒，只有在他身边打出的伤害才算数，打够了他才真倒下；不敢近身，他就魔血回涌、带着四成血再战。', ults: { xiezei: '一手抓起一个魔兵，抡成两个大飞锤绕着自己转，一边追着你走；转圈的范围先亮出来，两锤之间有空当。最后把两个兵朝你扔出来，先亮线。', puqin: '张开双臂朝你扑三次，每次先亮巨掌的落点；落地时你在巨掌里就被举起来摔在地上，还会晕一下。往侧面闪就躲得开。', qingqi: '一手擎起牙门大旗，先亮出旗杆够得着的圈；旗杆绕着他抡两圈（暴怒三圈），一圈正一圈反——跑到圈外去。最后旗杆朝你砸下来，先亮一道线。' } },
+      lusu: { note: '第四章「赤壁之战」的抽签名将之一。他离你远远的，放穿透箭和箭雨，召吴兵盾手挡在前面。', ults: { tashang: '以你为中心铺开一张天下图，分成魏、蜀、吴三块，正中一圈是中原。他这一轮跟哪家结盟，哪一块就插盟旗、是安全的；另外两块和中原挨打（魏是箭雨、蜀是铁骑、吴是火）。一共三轮，每轮天下图转一转、换一家结盟。', jiejing: '在你脚下画一块「荆州」借给你：站在里面伤害提高、慢慢回血。到期「讨荆州」：圈边先亮红，然后圈里落满箭——记得提前出来。', zhiqun: '血过半时放一次：两座大粮囷砸在你左右（先亮落点），朝四周一圈圈喷米粒，每圈有个缺口。粮囷打得碎，碎了米撒一地，变成回血的粮袋。' } },
       moxiahoudun: { note: '120 级时在西北方的血瞳营里。血瞳凝视：他面前有一道红色视线扇面，站在里面头上的「瞳印」会涨，涨满他闪过来砍一刀；他转身慢，绕出去瞳印就退。', ults: { bashi: '你身边插下一圈血箭，每支和他之间亮一道线，片刻后一起飞回他身上；站在线和线之间的空当里。一共三轮。', mangdou: '天地变暗，只剩你身边一小圈是亮的；他隐进黑暗，血瞳一闪就从暗处扑过来，一共扑四次。', tunjing: '第一次打空血时吞下血瞳，血瞳飞出来放血光，还躲着你；要追到它跟前才打得动。十二秒内打碎他就倒下，打不碎他带着血复生，视线更宽、出手更快。' } },
       modongzhuo: { note: '130 级时在西南方的郿坞里；黑血护盾，回血有上限。', ults: { fenshao: '四面火墙往里推，只留一条安全走廊，每一轮走廊换个地方。', suolian: '锁链从画面外的天上依次射向你，锁中就被拖到他跟前，落点烧起一片火。', jiuchi: '在你身边泼下几个毒酒池，踩进去走不快、掉血；他会泡在池里回血，池心的酒瓮打碎池子就干了。', mowang: '体型变大、从此狂暴，每掉一成血就召一队西凉铁骑冲阵。' } },
       shenzhuge: { note: '八卦护体：你站在他哪个方位，打他的伤害就按那道门打折，生门不打折；第一次打空血会点起七星灯续命。', ults: { bamen: '把你困进八门阵：从生门出去就破阵，他会发愣、受伤更多；走别的门各有惩罚。', guanxing: '北斗七星一颗颗砸向你要走到的地方。', kongcheng: '原地抚琴，琴声把你往外推；走进他身边站够两秒就识破空城，没识破伏兵四起。', tianfu: '以他为中心把地面分成八格，除了生门，其余七格顺时针接连炸开。' } },
@@ -3328,7 +3451,7 @@ window.GAME_DATA = {
         { t: 80, rates: { foot: 4.4, shield: 0.7, archer: 0.8, cavalry: 1.0 } },
         { t: 140, rates: { foot: 4.8, shield: 0.8, archer: 0.9, cavalry: 1.2 } },
       ],
-      draw: { n: 4, slots: [45, 85, 125, 165] }, // 同第三章：pool 里抽；2026-11-20 甘宁进池，抽 3 → 4（池子 6 → 7），周瑜往后挪
+      draw: { n: 4, slots: [45, 85, 125, 165] }, // 同第三章：pool 里抽；2026-11-20 甘宁进池，抽 3 → 4（池子 6 → 7），周瑜往后挪；2026-12-17 鲁肃进池（池子 7 → 8，还是抽 4）
       events: [
         { t: 20, type: 'qiaofu' }, // 乔府出现在右下方，什么时候去打都行
         { t: 45, type: 'boss', id: 'zhugeliang', pool: true },
@@ -3341,6 +3464,7 @@ window.GAME_DATA = {
         { t: 265, type: 'boss', id: 'pangtong', pool: true }, // 凤雏献连环，紧接着火烧赤壁（放在最后，老存档的 evIdx 不错位）
         { t: 205, type: 'boss', id: 'zhouyu', final: true },
         { t: 285, type: 'boss', id: 'ganning', pool: true }, // 锦帆游侠（2026-11-20 加入，放在最后，老存档的 evIdx 不错位）
+        { t: 300, type: 'boss', id: 'lusu', pool: true }, // 榻上策、联刘抗曹（2026-12-17 加入，放在最后，老存档的 evIdx 不错位）
       ],
     },
     {
@@ -3455,7 +3579,7 @@ window.GAME_DATA = {
     upsTabs: [
       { id: 'wei', name: '魏', ids: ['dianwei', 'xiahoudun', 'zhenji', 'guojia', 'zhangliao', 'caocao', 'simayi', 'caiwenji', 'xunyu', 'xuchu', 'caozhi'] },
       { id: 'shu', name: '蜀', ids: ['guanyu', 'zhangfei', 'zhaoyun', 'zhugeliang', 'huangzhong', 'pangtong', 'liubei', 'machao', 'weiyan', 'huangyueying', 'jiangwei'] },
-      { id: 'wu', name: '吴', ids: ['sunshangxiang', 'zhouyu', 'sunquan', 'daqiao', 'xiaoqiao', 'luxun', 'sunce', 'ganning', 'lvmeng'] },
+      { id: 'wu', name: '吴', ids: ['sunshangxiang', 'zhouyu', 'sunquan', 'daqiao', 'xiaoqiao', 'luxun', 'sunce', 'ganning', 'lvmeng', 'lusu'] },
       { id: 'qun', name: '群雄', ids: ['chengyuanzhi', 'zhangbao', 'zhangjiao', 'huaxiong', 'lubu', 'diaochan', 'dongzhuo', 'yanliang', 'wenchou', 'yuanshao', 'huatuo', 'menghuo'] },
       { id: 'camp', name: '神魔', camp: true },
     ],
@@ -3565,7 +3689,7 @@ window.GAME_DATA = {
   //   hurt 受它的伤害减少；heal 它回血、复生回复的倍率；time 它倒地、复生的时间缩短。9 级以后还能升：每级伤害再 +late.dmg，价格每级 ×late.cost
   campUp: {
     lines: [
-      { id: 'feng', camp: 'mo', name: '封神', cur: 'moxue', curName: '魔血', vs: '魔将', who: '魔张角、魔吕布、魔貂蝉、魔甄姬、魔夏侯惇、魔董卓', rgb: '255,90,100' },
+      { id: 'feng', camp: 'mo', name: '封神', cur: 'moxue', curName: '魔血', vs: '魔将', who: '魔张角、魔吕布、魔貂蝉、魔甄姬、魔夏侯惇、魔董卓、魔典韦', rgb: '255,90,100' },
       { id: 'ru', camp: 'shen', name: '入魔', cur: 'shenhun', curName: '神魂', vs: '神将', who: '神赵云、神诸葛、神关羽、神郭嘉、神曹操、神马超、神周瑜', rgb: '170,215,255' },
     ],
     win: 3, lose: 2, gold: 500,
@@ -3617,6 +3741,10 @@ window.GAME_DATA = {
       // 魔骑冲阵（魔夏侯惇）：一队 n 骑魔骑从你身后朝敌人最密处冲过前方（长 len、宽 w），踩到的敌人挨 dmg、被震飞；名将、精英定住 root 秒
       moqi: { name: '魔骑冲阵', icon: '骑', gid: 'moxiahoudun', cur: 'moxue', rgb: '235,60,60', desc: '一队魔骑从你身后冲过前方的敌群，踩到的敌人被远远震飞；名将和精英被冲得定住片刻。',
         levels: [{ cd: 40, n: 5, len: 900, w: 300, dmg: 150, root: 1 }, { cd: 37, n: 5, len: 950, w: 320, dmg: 165, root: 1.1 }, { cd: 34, n: 6, len: 1000, w: 340, dmg: 180, root: 1.2 }, { cd: 31, n: 6, len: 1050, w: 360, dmg: 200, root: 1.3 }, { cd: 28, n: 7, len: 1100, w: 400, dmg: 220, root: 1.5 }] },
+      // 挟贼为兵（魔典韦，2026-12-17）：抓起身边两个小兵（没有就凭空凝出两个魔兵）当飞锤，绕着你抡 dur 秒（离你 armR，每秒 spin 弧度，锤子半径 hammerR），
+      //   撞到的敌人挨 dmg、被甩开（同一个 hitCd 秒最多一下）；最后两个兵朝最近的名将（没有就朝敌人最密处）砸过去，落点炸开（半径 boomR，throwDmg），名将、精英定住 root 秒
+      xiezei: { name: '挟贼为兵', icon: '挟', gid: 'modianwei', cur: 'moxue', rgb: '255,110,40', desc: '抓起身边两个敌人当飞锤绕着你抡几圈，撞到的敌人受伤、被甩开；最后把它们朝最近的名将砸过去，名将和精英被砸得定住片刻。',
+        levels: [{ cd: 40, armR: 150, hammerR: 44, dur: 3.5, spin: 4.5, dmg: 55, hitCd: 0.35, boomR: 140, throwDmg: 200, root: 1 }, { cd: 37, armR: 160, hammerR: 46, dur: 3.6, spin: 4.6, dmg: 61, hitCd: 0.35, boomR: 150, throwDmg: 220, root: 1.1 }, { cd: 34, armR: 170, hammerR: 48, dur: 3.8, spin: 4.8, dmg: 67, hitCd: 0.33, boomR: 160, throwDmg: 240, root: 1.2 }, { cd: 31, armR: 185, hammerR: 52, dur: 4, spin: 5, dmg: 74, hitCd: 0.32, boomR: 175, throwDmg: 265, root: 1.3 }, { cd: 28, armR: 200, hammerR: 56, dur: 4.2, spin: 5.2, dmg: 82, hitCd: 0.3, boomR: 190, throwDmg: 290, root: 1.5 }] },
       // 凌波（魔甄姬，2026-11-19）：dur 秒内无敌、移速 ×speed；走过的地方结冰（半径 iceR），踩上的小兵冻住 freeze 秒，名将、精英定住 root 秒（每次凌波每个只定一次）
       lingbo: { name: '凌波', icon: '波', gid: 'mozhenji', cur: 'moxue', rgb: '120,220,190', desc: '踏水凌波：几秒内无敌、走得更快，走过的地方结冰，踩上的小兵被冻住，名将和精英被定住片刻。',
         levels: [{ cd: 45, dur: 2.5, speed: 1.5, iceR: 60, freeze: 1.5, root: 1 }, { cd: 42, dur: 2.7, speed: 1.5, iceR: 64, freeze: 1.6, root: 1.1 }, { cd: 39, dur: 2.9, speed: 1.55, iceR: 68, freeze: 1.7, root: 1.2 }, { cd: 36, dur: 3.1, speed: 1.55, iceR: 72, freeze: 1.8, root: 1.3 }, { cd: 33, dur: 3.4, speed: 1.6, iceR: 78, freeze: 2, root: 1.5 }] },
@@ -3820,6 +3948,13 @@ window.GAME_DATA = {
     // 血瞳魔刃：打倒魔夏侯惇小概率掉（同普通名将的保底；再打一次就升级）。从敌人最密的方向偏开半圈起，一道血光（长 beamL、宽 beamW）绕着你扫过 sweep 弧度（用 dur 秒），每个敌人只挨一下；扫中的小兵僵住 stun 秒
     moxiahoudun: { name: '血瞳魔刃', icon: '瞳', iconFrom: 'xuetong', rgb: '235,50,50', cd: 5.5, type: 'bloodGaze', dmg: 100, beamL: 440, beamW: 70, sweep: 3.14, dur: 0.55, stun: 0.6,
       desc: '血瞳魔刃悬在身边：定时射出一道血光，绕着你扫过半圈，扫中的敌人全部受重伤，小兵僵住片刻。' },
+    // 宛城魔戟（魔典韦，2026-12-17）：朝敌人最密处两侧掷出两柄巨戟（插在离目标 apart / 2 的两边），两戟之间拉一道魔火锁链（宽 chainW）烧 burnT 秒，每 tick 秒链上的敌人挨 tickK 倍；
+    //   到时两戟炸开（半径 boomR，boomK 倍）。插地那一下落点也挨一下（dmg）
+    modianwei: { name: '宛城魔戟', icon: '戟', iconFrom: 'pujin', rgb: '255,110,40', cd: 6, type: 'jiChain', dmg: 90, apart: 320, chainW: 64, burnT: 4, tick: 0.4, tickK: 0.3, boomR: 130, boomK: 1.2,
+      desc: '朝敌群两侧掷出两柄八十斤魔戟插进地里，两戟之间拉起一道魔火锁链烧几秒，最后两戟一齐炸开。' },
+    // 天下图（鲁肃，2026-12-17）：以你为中心展开一张天下图（半径 mapR），魏、蜀、吴三块依次（隔 gap 秒）出手：魏箭雨、蜀铁骑、吴大火，块里的敌人各挨 dmg 一下（吴火再点着）
+    lusu: { name: '天下图', icon: '图', iconFrom: 'zhiqun', rgb: '255,205,110', cd: 6, type: 'tianxiaMap', dmg: 75, mapR: 380, gap: 0.3,
+      desc: '以你为中心展开一张天下图：魏、蜀、吴三块依次出手——魏的箭雨、蜀的铁骑、吴的大火，扫遍身边一圈敌人。' },
     // 绣虎笔（曹植，2026-12-11）：写一个斗大的「虎」，化成墨虎朝敌群扑出去（长 runL、宽 runW，每个敌人挨一下），扑到头炸开（半径 radius、boom 倍，震晕小兵 stun 秒）
     caozhi: { name: '绣虎笔', icon: '笔', iconFrom: 'qibushi', rgb: '150,165,240', cd: 5.5, type: 'inkTiger', dmg: 125, runL: 560, runW: 110, speed: 900, radius: 150, boom: 0.8, stun: 0.8,
       desc: '绣虎笔悬在身边：定时写下一个斗大的「虎」字，化成一头墨虎朝敌群扑出去，扑到头炸开一团浓墨，震晕小兵。' },

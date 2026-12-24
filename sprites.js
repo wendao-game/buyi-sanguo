@@ -516,6 +516,23 @@ window.Sprites = (() => {
         g.fillStyle = '#1a0204'; g.beginPath(); g.ellipse(60, 60, 1.3, 4, 0, 0, Math.PI * 2); g.fill();
         for (const x of [24, 96]) { line(g, x, 100, x, 26, '#2a1a12', 2); shape(g, '#a81818', s => { s.moveTo(x + 1, 27); s.lineTo(x + 16, 30); s.lineTo(x + 12, 36); s.lineTo(x + 16, 42); s.lineTo(x + 1, 41); s.closePath(); }, 1); } // 血红大旗
         break;
+      case 'wanchengying': // 宛城魔营：营火映红的木栅营门，门楼烧着，门前交叉插着一对铁戟，两边插暗红「典」字牙门旗
+        g.fillStyle = 'rgba(255,110,40,.16)'; g.beginPath(); g.ellipse(60, 66, 56, 40, 0, 0, Math.PI * 2); g.fill();
+        for (let x = 6; x <= 110; x += 9) { if (x > 40 && x < 80) continue; shape(g, '#3a2214', s => { s.moveTo(x, 104); s.lineTo(x, 66); s.lineTo(x + 3.5, 58); s.lineTo(x + 7, 66); s.lineTo(x + 7, 104); s.closePath(); }, 1); }
+        wallBlock(g, 40, 50, 40, 54, '#4a2a1a');                                                                 // 营门楼
+        roof(g, 32, 34, 56, 18, '#22140e');
+        shape(g, '#140a06', s => rr(s, 50, 78, 20, 26, 2), 1.2);                                                // 门洞
+        g.fillStyle = 'rgba(255,120,40,.55)'; for (const [x, y, r] of [[44, 34, 7], [60, 28, 9], [76, 34, 7]]) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); } // 门楼上的火
+        g.fillStyle = 'rgba(255,220,140,.8)'; for (const [x, y, r] of [[44, 35, 3], [60, 29, 4], [76, 35, 3]]) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
+        for (const [x0, x1] of [[46, 74], [74, 46]]) line(g, x0, 104, x1, 70, '#2a1a10', 2.5);                    // 门前交叉的一对铁戟
+        for (const [x, y] of [[74, 70], [46, 70]]) shape(g, '#c8ccd0', s => { s.moveTo(x, y - 6); s.lineTo(x - 3, y + 2); s.lineTo(x + 3, y + 2); s.closePath(); }, 0.8);
+        for (const x of [22, 98]) { line(g, x, 100, x, 24, '#2a1a12', 2); shape(g, '#a8281a', s => { s.moveTo(x + 1, 25); s.lineTo(x + 18, 28); s.lineTo(x + 14, 35); s.lineTo(x + 18, 42); s.lineTo(x + 1, 41); s.closePath(); }, 1); }
+        break;
+      case 'liangqun': // 粮囷：圆仓身、几道箍、草顶
+        shape(g, '#b88a50', s => rr(s, 36, 56, 48, 46, 4), 1.2);
+        for (const y of [68, 80, 92]) line(g, 36, y, 84, y, '#8a6438', 2);
+        shape(g, '#d8b860', s => { s.moveTo(28, 58); s.lineTo(60, 26); s.lineTo(92, 58); s.closePath(); }, 1.2);
+        break;
       case 'luoshuiyuan': // 洛水魔渊：一汪黑水，岸边乱石，一条黑鳞水蛇从水里探出 S 形的身子，岸上插两面暗紫幡
         g.fillStyle = 'rgba(80,200,170,.14)'; g.beginPath(); g.ellipse(60, 70, 56, 38, 0, 0, Math.PI * 2); g.fill();
         shape(g, '#0c1a1c', s => s.ellipse(60, 82, 44, 20, 0, 0, Math.PI * 2), 1.4);                                                   // 黑水
